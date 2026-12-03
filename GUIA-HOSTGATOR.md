@@ -191,10 +191,14 @@ producto tenga esa marca en el ERP.
 ### 8.5 Cómo se refleja en el sitio
 
 - `api/gallery.php` publica el catálogo (categorías, imágenes y marcas con conteo).
-- `script.js` lo consume al cargar: el carrusel del inicio y la galería muestran
-  las categorías e imágenes del panel, y la galería agrega una segunda fila de
-  filtros por marca (`galeria.html?cat=llaveros&brand=bmw`).
-- Si la API no responde o no hay categorías creadas, el sitio usa el catálogo
+- **Carrusel del inicio**: muestra solo las imágenes que agregaste en el panel.
+- **Galería**: combina lo del panel con las fotos de las carpetas `images/<categoría>/`
+  (las estáticas). Las estáticas **no tienen marca**, así que solo se ven cuando el
+  filtro de marca está en “Todas las marcas”; al elegir una marca se muestran
+  únicamente las imágenes del ERP de esa marca.
+- Filtros de la galería: **pestañas de categoría con conteo**, **desplegable de
+  marcas** (`galeria.html?cat=llaveros&brand=bmw`) y selector **Todo / Fotos / Videos**.
+- Si la API no responde o no hay categorías creadas, el sitio usa solo el catálogo
   estático de `config/gallery.js` (no se rompe nada).
 - Las imágenes se sirven por `api/image.php?m=<mediaId>&w=<ancho>` con caché de
   30 días, así que las fotos del ERP **no** se copian al hosting.

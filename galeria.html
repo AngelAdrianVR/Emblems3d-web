@@ -94,9 +94,28 @@
 
     <section class="section gallery gallery--page" id="galeria">
       <div class="shell">
-        <div class="filters reveal" id="galleryFilters" role="group" aria-label="Filtrar galería por categoría" data-i18n-aria="gallery.filters"></div>
+        <div class="gallery-toolbar reveal">
+          <div class="filters filters--tabs" id="galleryFilters" role="group" aria-label="Filtrar galería por categoría" data-i18n-aria="gallery.filters"></div>
 
-        <div class="filters filters--brands reveal" id="brandFilters" role="group" aria-label="Filtrar galería por marca" data-i18n-aria="gallery.brandsFilter" hidden></div>
+          <div class="gallery-tools">
+            <div class="brand-filter" id="brandFilters" hidden>
+              <button class="brand-filter-btn" id="brandFilterBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="brandMenu">
+                <span class="brand-filter-icon" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
+                <span id="brandFilterLabel">Todas las marcas</span>
+                <svg class="icon brand-filter-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+              </button>
+              <div class="brand-menu" id="brandMenu" role="listbox" aria-label="Filtrar galería por marca" data-i18n-aria="gallery.brandsFilter" hidden>
+                <div class="brand-menu-list" id="brandMenuList"></div>
+              </div>
+            </div>
+
+            <div class="media-filter" id="mediaFilter" role="group" aria-label="Filtrar por tipo de archivo" data-i18n-aria="gallery.mediaFilter">
+              <button type="button" data-media="all" class="is-active" aria-pressed="true">Todo</button>
+              <button type="button" data-media="photo" aria-pressed="false">Fotos</button>
+              <button type="button" data-media="video" aria-pressed="false">Videos</button>
+            </div>
+          </div>
+        </div>
 
         <div class="gallery-grid reveal" id="galleryGrid" style="--d:.12s"></div>
 

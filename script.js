@@ -42,6 +42,12 @@
       "gallery.videoAria": "Ver video",
       "gallery.all": "Todas",
       "gallery.allBrands": "Todas las marcas",
+      "gallery.mediaAll": "Todo",
+      "gallery.mediaPhotos": "Fotos",
+      "gallery.mediaVideos": "Videos",
+      "gallery.mediaFilter": "Filtrar por tipo de archivo",
+      "gallery.brandBtn": "Marca",
+      "gallery.noVideos": "Aún no hay videos en la galería.",
       "gallery.more": "Ver más imágenes",
       "gallery.empty": "Aún no hay imágenes en esta selección.",
       "gallery.zoomGroup": "Zoom de la imagen",
@@ -365,6 +371,12 @@
       "gallery.videoAria": "Play video",
       "gallery.all": "All",
       "gallery.allBrands": "All brands",
+      "gallery.mediaAll": "All",
+      "gallery.mediaPhotos": "Photos",
+      "gallery.mediaVideos": "Videos",
+      "gallery.mediaFilter": "Filter by file type",
+      "gallery.brandBtn": "Brand",
+      "gallery.noVideos": "No videos in the gallery yet.",
       "gallery.more": "Show more images",
       "gallery.empty": "No images in this selection yet.",
       "gallery.zoomGroup": "Image zoom",
@@ -1045,10 +1057,10 @@
     counters.forEach(runCounter);
   }
 
-  /* Catálogo de la galería. Por defecto se usa config/gallery.js (estático)
-     y, si la API del panel responde, se sustituye por el catálogo administrable. */
-  let GALLERY_DATA = window.E3D_GALLERY || {};
-  let GALLERY_CATEGORIES = [
+  /* Catálogo de la galería: se combinan las imágenes estáticas de config/gallery.js
+     con el catálogo administrable del ERP (las estáticas solo salen sin filtro de marca). */
+  const STATIC_DATA = window.E3D_GALLERY || {};
+  const STATIC_CATEGORIES = [
     { id: "emblemas", label: { es: "Emblemas", en: "Emblems" } },
     { id: "llaveros", label: { es: "Llaveros", en: "Keychains" } },
     { id: "portaplacas", label: { es: "Porta placas", en: "Plate frames" } },
@@ -1060,6 +1072,10 @@
     { id: "pines", label: { es: "Pines", en: "Pins" } },
     { id: "portadocumentos", label: { es: "Porta documentos", en: "Document holders" } }
   ];
+
+  let GALLERY_DATA = STATIC_DATA;
+  let GALLERY_CATEGORIES = STATIC_CATEGORIES.slice();
+
   /* Las entradas estáticas traen "file"; el catálogo administrable trae URLs por tamaño */
   const imageSrc = (entry, size) => {
     if (entry && entry.sizes && entry.sizes[size]) return entry.sizes[size];
@@ -1067,15 +1083,16 @@
     return "images/" + (entry ? entry.file : "");
   };
 
-  const buildHeroCategories = () =>
-    GALLERY_CATEGORIES.map((category) => ({
+  const buildHeroCategories = (data, categories) =>
+    (categories || GALLERY_CATEGORIES).map((category) => ({
       id: category.id,
       label: category.label,
-      products: (GALLERY_DATA[category.id] || []).map((entry) => ({ img: imageSrc(entry, "hero") }))
+      products: ((data || GALLERY_DATA)[category.id] || []).map((entry) => ({ img: imageSrc(entry, "hero") }))
     })).filter((category) => category.products.length);
 
-  /* Hero: carrusel de productos y selector de categorías */
-  let HERO_CATEGORIES = buildHeroCategories();
+  /* Hero: carrusel de productos y selector de categorías
+     (muestra el catálogo del panel cuando existe; si no, el estático) */
+  let HERO_CATEGORIES = buildHeroCategories(STATIC_DATA, STATIC_CATEGORIES);
   let refreshHero = () => {};
   let refreshGallery = () => {};
 
@@ -1401,16 +1418,23 @@
     }
   }
 
-  /* Galería: se genera desde config/gallery.js (o desde el catálogo administrable) */
+  /* Galería: combina las imágenes estáticas de config/gallery.js con el catálogo del ERP */
   const galleryGrid = $("#galleryGrid");
   const galleryFiltersEl = $("#galleryFilters");
-  const brandFiltersEl = $("#brandFilters");
+  const brandFilterEl = $("#brandFilters");
+  const brandBtnEl = $("#brandFilterBtn");
+  const brandLabelEl = $("#brandFilterLabel");
+  const brandMenuEl = $("#brandMenu");
+  const brandListEl = $("#brandMenuList");
+  const mediaFilterEl = $("#mediaFilter");
   const GALLERY_VIDEO = window.E3D_GALLERY_VIDEO || {};
   const GALLERY_CHUNK = 45;
   let galleryItems = [];
   let filterButtons = [];
+  let brandItems = [];
   let activeFilter = "all";
   let activeBrand = "all";
+  let activeMedia = "all";
   let pendingEntries = [];
   let moreTile = null;
   let videoTile = null;
@@ -1486,20 +1510,31 @@
       activeFilter = "all";
     }
 
-    galleryFiltersEl.textContent = "";
-    const all = document.createElement("button");
-    all.type = "button";
-    all.className = "filter";
-    all.dataset.filter = "all";
-    all.textContent = t("gallery.all");
-    galleryFiltersEl.appendChild(all);
+    const total = categories.reduce((sum, category) => sum + (GALLERY_DATA[category.id] || []).length, 0);
+    const tabs = [{ id: "all", label: t("gallery.all"), count: total }].concat(
+      categories.map((category) => ({
+        id: category.id,
+        label: pick(category.label),
+        count: (GALLERY_DATA[category.id] || []).length
+      }))
+    );
 
-    categories.forEach((category) => {
+    galleryFiltersEl.textContent = "";
+    tabs.forEach((tab) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "filter";
-      button.dataset.filter = category.id;
-      button.textContent = pick(category.label);
+      button.dataset.filter = tab.id;
+
+      const name = document.createElement("span");
+      name.textContent = tab.label;
+      const count = document.createElement("span");
+      count.className = "filter-count";
+      count.textContent = String(tab.count);
+
+      button.appendChild(name);
+      button.appendChild(count);
+      button.addEventListener("click", () => setFilter(tab.id));
       galleryFiltersEl.appendChild(button);
     });
 
@@ -1508,55 +1543,82 @@
       const active = button.dataset.filter === activeFilter;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
-      button.addEventListener("click", () => setFilter(button.dataset.filter));
     });
   }
 
+  const isBrandMenuOpen = () => Boolean(brandMenuEl) && !brandMenuEl.hidden;
+
+  function setBrandMenu(open) {
+    if (!brandMenuEl || !brandBtnEl || !brandFilterEl) return;
+    brandMenuEl.hidden = !open;
+    brandBtnEl.setAttribute("aria-expanded", String(open));
+    brandFilterEl.classList.toggle("is-open", open);
+  }
+
+  function updateBrandButton() {
+    if (brandLabelEl) {
+      const current = brandItems.find((brand) => brand.value === activeBrand);
+      brandLabelEl.textContent = current ? current.name : t("gallery.allBrands");
+    }
+    if (!brandListEl) return;
+    $$(".brand-option", brandListEl).forEach((button) => {
+      const active = button.dataset.brand === activeBrand;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-checked", String(active));
+    });
+  }
+
+  /* Las marcas se muestran dentro de un desplegable para no llenar la vista */
   function renderBrandFilters() {
-    if (!brandFiltersEl) return;
+    if (!brandFilterEl || !brandListEl) return;
     const brands = availableBrands(activeFilter);
     if (activeBrand !== "all" && !brands.some((brand) => brand.value === activeBrand)) {
       activeBrand = "all";
     }
     if (!brands.length) {
-      brandFiltersEl.textContent = "";
-      brandFiltersEl.hidden = true;
+      brandListEl.textContent = "";
+      brandItems = [];
+      brandFilterEl.hidden = true;
+      setBrandMenu(false);
       return;
     }
 
-    brandFiltersEl.hidden = false;
-    brandFiltersEl.textContent = "";
+    brandFilterEl.hidden = false;
+    brandListEl.textContent = "";
 
-    const all = document.createElement("button");
-    all.type = "button";
-    all.className = "filter";
-    all.dataset.brand = "all";
-    all.textContent = t("gallery.allBrands");
-    brandFiltersEl.appendChild(all);
+    const total = brands.reduce((sum, brand) => sum + brand.count, 0);
+    brandItems = [{ value: "all", name: t("gallery.allBrands"), count: total }].concat(brands);
 
-    brands.forEach((brand) => {
+    brandItems.forEach((brand) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "filter";
+      button.className = "brand-option";
       button.dataset.brand = brand.value;
-      button.textContent = brand.name;
+      button.setAttribute("role", "option");
+
+      const name = document.createElement("span");
+      name.className = "brand-option-name";
+      name.textContent = brand.name;
       const count = document.createElement("span");
-      count.className = "filter-count";
+      count.className = "brand-option-count";
       count.textContent = String(brand.count);
+
+      button.appendChild(name);
       button.appendChild(count);
-      brandFiltersEl.appendChild(button);
+      button.addEventListener("click", () => {
+        setBrand(brand.value);
+        setBrandMenu(false);
+      });
+      brandListEl.appendChild(button);
     });
 
-    $$(".filter", brandFiltersEl).forEach((button) => {
-      const active = button.dataset.brand === activeBrand;
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-pressed", String(active));
-      button.addEventListener("click", () => setBrand(button.dataset.brand));
-    });
+    updateBrandButton();
   }
 
-  /* Entradas visibles según categoría y marca */
+  /* Entradas visibles según categoría, marca y tipo de archivo.
+     Las imágenes estáticas (sin marca) solo aparecen con "Todas las marcas". */
   function collectEntries() {
+    if (activeMedia === "video") return [];
     const list = [];
     galleryCategories().forEach((category) => {
       if (activeFilter !== "all" && category.id !== activeFilter) return;
@@ -1621,6 +1683,19 @@
     }
   }
 
+  const MEDIA_KEYS = { all: "gallery.mediaAll", photo: "gallery.mediaPhotos", video: "gallery.mediaVideos" };
+
+  function renderMediaFilter() {
+    if (!mediaFilterEl) return;
+    $$("[data-media]", mediaFilterEl).forEach((button) => {
+      const key = button.dataset.media;
+      const active = key === activeMedia;
+      button.textContent = t(MEDIA_KEYS[key] || MEDIA_KEYS.all);
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
   function buildGallery() {
     if (!galleryGrid) return;
     galleryGrid.textContent = "";
@@ -1629,19 +1704,30 @@
     moreTile = null;
 
     const entries = collectEntries();
-    if (!entries.length) {
-      pendingEntries = [];
-      const empty = document.createElement("p");
-      empty.className = "gallery-empty";
-      empty.textContent = t("gallery.empty");
-      galleryGrid.appendChild(empty);
-      return;
+    let videoCategory = null;
+    if (activeMedia !== "photo" && activeBrand === "all") {
+      videoCategory =
+        activeFilter !== "all"
+          ? galleryCategories().find((category) => category.id === activeFilter)
+          : galleryCategories()[0] || null;
     }
 
-    if (activeBrand === "all") {
-      videoTile = buildVideoTile(entries[0].category);
+    if (videoCategory) {
+      videoTile = buildVideoTile(videoCategory);
       galleryGrid.appendChild(videoTile);
-      galleryItems.push(videoTile);
+      if (String(GALLERY_VIDEO.file || "").trim()) galleryItems.push(videoTile);
+    }
+
+    if (!entries.length) {
+      pendingEntries = [];
+      if (!videoTile) {
+        const empty = document.createElement("p");
+        empty.className = "gallery-empty";
+        empty.textContent = t(activeMedia === "video" ? "gallery.noVideos" : "gallery.empty");
+        galleryGrid.appendChild(empty);
+      }
+      galleryGrid.classList.add("is-inview");
+      return;
     }
 
     pendingEntries = entries;
@@ -1657,23 +1743,26 @@
       button.setAttribute("aria-pressed", String(active));
     });
     renderBrandFilters();
+    setBrandMenu(false);
     buildGallery();
   }
 
   function setBrand(brand) {
     activeBrand = brand || "all";
-    $$(".filter", brandFiltersEl || document).forEach((button) => {
-      if (!button.dataset.brand) return;
-      const active = button.dataset.brand === activeBrand;
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-pressed", String(active));
-    });
+    updateBrandButton();
+    buildGallery();
+  }
+
+  function setMedia(media) {
+    activeMedia = media || "all";
+    renderMediaFilter();
     buildGallery();
   }
 
   refreshGallery = () => {
     renderCategoryFilters();
     renderBrandFilters();
+    renderMediaFilter();
     buildGallery();
   };
 
@@ -1692,6 +1781,7 @@
     if (galleryFiltersEl) {
       renderCategoryFilters();
       renderBrandFilters();
+      renderMediaFilter();
     }
   });
 
@@ -1729,18 +1819,40 @@
     }
   }
 
+  if (brandBtnEl) {
+    brandBtnEl.addEventListener("click", () => setBrandMenu(!isBrandMenuOpen()));
+    document.addEventListener("click", (event) => {
+      if (!isBrandMenuOpen()) return;
+      if (brandFilterEl && brandFilterEl.contains(event.target)) return;
+      setBrandMenu(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isBrandMenuOpen()) {
+        setBrandMenu(false);
+        brandBtnEl.focus();
+      }
+    });
+  }
+
+  if (mediaFilterEl) {
+    $$("[data-media]", mediaFilterEl).forEach((button) => {
+      button.addEventListener("click", () => setMedia(button.dataset.media));
+    });
+  }
+
   if (galleryGrid) {
     applyUrlFilters();
     renderCategoryFilters();
     renderBrandFilters();
+    renderMediaFilter();
     buildGallery();
   }
 
-  /* El catálogo administrable sustituye a config/gallery.js cuando la API responde.
-     Si la API no está disponible (o no hay categorías creadas) se conserva el catálogo estático. */
+  /* El catálogo del panel se combina con las imágenes estáticas de config/gallery.js:
+     las estáticas no tienen marca, así que solo se ven con "Todas las marcas". */
   function applyCatalog(catalog) {
-    const data = {};
-    const categories = [];
+    const remoteData = {};
+    const remoteCategories = [];
 
     (catalog.categories || []).forEach((category) => {
       const slug = String(category.slug || category.id || "").trim();
@@ -1762,15 +1874,33 @@
         });
 
       if (!entries.length) return;
-      data[slug] = entries;
-      categories.push({ id: slug, label: { es: nameEs, en: nameEn } });
+      remoteData[slug] = entries;
+      remoteCategories.push({ id: slug, label: { es: nameEs, en: nameEn } });
     });
 
-    if (!categories.length) return false;
+    if (!remoteCategories.length) return false;
 
-    GALLERY_DATA = data;
-    GALLERY_CATEGORIES = categories;
-    HERO_CATEGORIES = buildHeroCategories();
+    /* Galería: primero lo administrado en el panel y después las carpetas estáticas */
+    const galleryData = {};
+    const galleryCats = remoteCategories.map((category) => {
+      galleryData[category.id] = remoteData[category.id].slice();
+      return category;
+    });
+
+    STATIC_CATEGORIES.forEach((category) => {
+      const entries = STATIC_DATA[category.id] || [];
+      if (!entries.length) return;
+      if (!galleryData[category.id]) {
+        galleryData[category.id] = [];
+        galleryCats.push(category);
+      }
+      galleryData[category.id] = galleryData[category.id].concat(entries);
+    });
+
+    GALLERY_DATA = galleryData;
+    GALLERY_CATEGORIES = galleryCats;
+    /* El carrusel del inicio sigue usando solo las imágenes del panel */
+    HERO_CATEGORIES = buildHeroCategories(remoteData, remoteCategories);
     applyUrlFilters();
     refreshHero();
     refreshGallery();
