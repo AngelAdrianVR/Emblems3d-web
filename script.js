@@ -42,7 +42,6 @@
       "gallery.videoAria": "Ver video",
       "gallery.all": "Todas",
       "gallery.allBrands": "Todas las marcas",
-      "gallery.mediaAll": "Todo",
       "gallery.mediaPhotos": "Fotos",
       "gallery.mediaVideos": "Videos",
       "gallery.mediaFilter": "Filtrar por tipo de archivo",
@@ -371,7 +370,6 @@
       "gallery.videoAria": "Play video",
       "gallery.all": "All",
       "gallery.allBrands": "All brands",
-      "gallery.mediaAll": "All",
       "gallery.mediaPhotos": "Photos",
       "gallery.mediaVideos": "Videos",
       "gallery.mediaFilter": "Filter by file type",
@@ -1420,6 +1418,7 @@
 
   /* Galería: combina las imágenes estáticas de config/gallery.js con el catálogo del ERP */
   const galleryGrid = $("#galleryGrid");
+  const moreWrapEl = $("#galleryMoreWrap");
   const galleryFiltersEl = $("#galleryFilters");
   const brandFilterEl = $("#brandFilters");
   const brandBtnEl = $("#brandFilterBtn");
@@ -1434,7 +1433,7 @@
   let brandItems = [];
   let activeFilter = "all";
   let activeBrand = "all";
-  let activeMedia = "all";
+  let activeMedia = "photo";
   let pendingEntries = [];
   let moreTile = null;
   let videoTile = null;
@@ -1476,8 +1475,15 @@
     return tile;
   }
 
+  const entryMissing = (entry) => Boolean(entry && entry.file) && missingImages.has(imageSrc(entry, "full"));
+
   const galleryCategories = () =>
-    GALLERY_CATEGORIES.filter((category) => (GALLERY_DATA[category.id] || []).length);
+    GALLERY_CATEGORIES.filter((category) =>
+      (GALLERY_DATA[category.id] || []).some((entry) => !entryMissing(entry))
+    );
+
+  const countVisible = (categoryId) =>
+    (GALLERY_DATA[categoryId] || []).filter((entry) => !entryMissing(entry)).length;
 
   const brandValueOf = (entry) =>
     entry && entry.brandId !== undefined && entry.brandId !== null && entry.brandId !== ""
@@ -1510,12 +1516,12 @@
       activeFilter = "all";
     }
 
-    const total = categories.reduce((sum, category) => sum + (GALLERY_DATA[category.id] || []).length, 0);
+    const total = categories.reduce((sum, category) => sum + countVisible(category.id), 0);
     const tabs = [{ id: "all", label: t("gallery.all"), count: total }].concat(
       categories.map((category) => ({
         id: category.id,
         label: pick(category.label),
-        count: (GALLERY_DATA[category.id] || []).length
+        count: countVisible(category.id)
       }))
     );
 
@@ -1615,8 +1621,36 @@
     updateBrandButton();
   }
 
-  /* Entradas visibles según categoría, marca y tipo de archivo.
-     Las imágenes estáticas (sin marca) solo aparecen con "Todas las marcas". */
+  /* Imágenes estáticas que ya no existen en disco: se recuerdan para no volver a mostrarlas */
+  const MISSING_KEY = "e3d:missing-images";
+  const missingImages = new Set(loadMissingImages());
+  let missingTimer = null;
+
+  function loadMissingImages() {
+    try {
+      const raw = window.localStorage.getItem(MISSING_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.filter((value) => typeof value === "string") : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function markMissing(src) {
+    if (!src || missingImages.has(src)) return;
+    missingImages.add(src);
+    try {
+      window.localStorage.setItem(MISSING_KEY, JSON.stringify(Array.from(missingImages).slice(-500)));
+    } catch (error) {
+      /* almacenamiento no disponible */
+    }
+    if (missingTimer !== null) return;
+    missingTimer = window.setTimeout(() => {
+      missingTimer = null;
+      refreshGallery();
+    }, 400);
+  }
+
   function collectEntries() {
     if (activeMedia === "video") return [];
     const list = [];
@@ -1624,6 +1658,7 @@
       if (activeFilter !== "all" && category.id !== activeFilter) return;
       (GALLERY_DATA[category.id] || []).forEach((entry) => {
         if (activeBrand !== "all" && brandValueOf(entry) !== activeBrand) return;
+        if (entryMissing(entry)) return;
         list.push({ category: category, entry: entry });
       });
     });
@@ -1649,6 +1684,12 @@
     const img = $("img", item);
     img.src = imageSrc(entry, "thumb");
     img.alt = entry.label ? caption + " · " + category.label.es : category.label.es;
+    img.addEventListener("error", () => {
+      /* Si el archivo ya no existe, se retira la tarjeta (como si se hubiera borrado) */
+      item.remove();
+      galleryItems = galleryItems.filter((tile) => tile !== item);
+      if (entry.file) markMissing(imageSrc(entry, "full"));
+    });
 
     const cap = $(".gallery-cap", item);
     cap.textContent = caption;
@@ -1657,6 +1698,14 @@
 
     item.addEventListener("click", () => openLightbox(item));
     return item;
+  }
+
+  function updateMoreTile() {
+    if (!moreTile) return;
+    const text = $(".gallery-more-text", moreTile);
+    const count = $(".gallery-more-count", moreTile);
+    if (text) text.textContent = t("gallery.more");
+    if (count) count.textContent = "+" + pendingEntries.length;
   }
 
   /* Las galerías administrables pueden tener cientos de imágenes: se anexan por bloques */
@@ -1677,20 +1726,24 @@
       moreTile = document.createElement("button");
       moreTile.type = "button";
       moreTile.className = "gallery-more";
-      moreTile.textContent = t("gallery.more");
+      moreTile.innerHTML =
+        '<span class="gallery-more-text"></span>' +
+        '<span class="gallery-more-count" aria-hidden="true"></span>';
+      updateMoreTile();
       moreTile.addEventListener("click", appendGalleryChunk);
-      galleryGrid.appendChild(moreTile);
+      (moreWrapEl || galleryGrid).appendChild(moreTile);
     }
   }
 
-  const MEDIA_KEYS = { all: "gallery.mediaAll", photo: "gallery.mediaPhotos", video: "gallery.mediaVideos" };
+  const MEDIA_KEYS = { photo: "gallery.mediaPhotos", video: "gallery.mediaVideos" };
 
   function renderMediaFilter() {
     if (!mediaFilterEl) return;
+    if (activeMedia !== "video") activeMedia = "photo";
     $$("[data-media]", mediaFilterEl).forEach((button) => {
       const key = button.dataset.media;
       const active = key === activeMedia;
-      button.textContent = t(MEDIA_KEYS[key] || MEDIA_KEYS.all);
+      button.textContent = t(MEDIA_KEYS[key] || MEDIA_KEYS.photo);
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
     });
@@ -1699,6 +1752,7 @@
   function buildGallery() {
     if (!galleryGrid) return;
     galleryGrid.textContent = "";
+    if (moreWrapEl) moreWrapEl.textContent = "";
     galleryItems = [];
     videoTile = null;
     moreTile = null;
@@ -1777,7 +1831,7 @@
       tile.dataset.captionEn = caption;
       if (tile.dataset.video) tile.setAttribute("aria-label", t("gallery.videoAria") + " · " + caption);
     }
-    if (moreTile) moreTile.textContent = t("gallery.more");
+    if (moreTile) updateMoreTile();
     if (galleryFiltersEl) {
       renderCategoryFilters();
       renderBrandFilters();

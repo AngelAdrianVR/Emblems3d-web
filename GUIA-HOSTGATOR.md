@@ -197,7 +197,11 @@ producto tenga esa marca en el ERP.
   filtro de marca está en “Todas las marcas”; al elegir una marca se muestran
   únicamente las imágenes del ERP de esa marca.
 - Filtros de la galería: **pestañas de categoría con conteo**, **desplegable de
-  marcas** (`galeria.html?cat=llaveros&brand=bmw`) y selector **Todo / Fotos / Videos**.
+  marcas** (`galeria.html?cat=llaveros&brand=bmw`) y selector **Fotos / Videos**
+  (por defecto Fotos).
+- Si borras una foto de `images/<categoría>/`, desaparece sola de la galería (el
+  navegador recuerda el archivo faltante y deja de contarlo). Si agregas una foto
+  nueva, añádela a `config/gallery.js` para que aparezca.
 - Si la API no responde o no hay categorías creadas, el sitio usa solo el catálogo
   estático de `config/gallery.js` (no se rompe nada).
 - Las imágenes se sirven por `api/image.php?m=<mediaId>&w=<ancho>` con caché de

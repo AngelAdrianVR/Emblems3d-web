@@ -11,7 +11,19 @@ try {
     $categories = e3d_build_catalog($data);
 
     $updatedAt = isset($data['updatedAt']) && $data['updatedAt'] ? (string) $data['updatedAt'] : gmdate('c');
-    $etag = '"' . md5($updatedAt . '|' . count($categories)) . '"';
+
+    /* La firma incluye las imágenes para que el navegador note los cambios
+       aunque el número de categorías no cambie (altas/bajas de fotos). */
+    $signature = $updatedAt . '|';
+    $total = 0;
+    foreach ($categories as $category) {
+        $signature .= $category['slug'] . ':' . count($category['items']) . ';';
+        foreach ($category['items'] as $item) {
+            $signature .= $item['mediaId'] . ',';
+            $total++;
+        }
+    }
+    $etag = '"' . md5($signature) . '"';
 
     header('Cache-Control: public, max-age=60');
     header('ETag: ' . $etag);
@@ -20,11 +32,6 @@ try {
     if ($ifNoneMatch !== '' && $ifNoneMatch === $etag) {
         http_response_code(304);
         exit;
-    }
-
-    $total = 0;
-    foreach ($categories as $category) {
-        $total += count($category['items']);
     }
 
     e3d_json(array(
