@@ -3116,23 +3116,6 @@ h1, h2, h3, h4, p {
   box-shadow: 0 10px 22px rgba(7, 26, 51, 0.2);
 }
 
-.filter-count {
-  min-width: 22px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: rgba(11, 92, 213, 0.1);
-  color: var(--blue);
-  font-size: 0.62rem;
-  font-weight: 800;
-  line-height: 1.6;
-  text-align: center;
-}
-
-.filters--tabs .filter.is-active .filter-count {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-}
-
 /* Fila de herramientas: marca (desplegable) + tipo de archivo */
 .gallery-tools {
   display: flex;
@@ -3216,7 +3199,6 @@ h1, h2, h3, h4, p {
 .brand-option {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   width: 100%;
   padding: 0.55rem 0.7rem;
@@ -3235,23 +3217,6 @@ h1, h2, h3, h4, p {
 
 .brand-option.is-active {
   background: rgba(11, 92, 213, 0.12);
-  color: var(--blue);
-}
-
-.brand-option-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.brand-option-count {
-  flex: none;
-  font-size: 0.66rem;
-  font-weight: 800;
-  color: var(--muted);
-}
-
-.brand-option.is-active .brand-option-count {
   color: var(--blue);
 }
 
@@ -3318,14 +3283,14 @@ h1, h2, h3, h4, p {
   transform: translateY(-1px);
 }
 
-.gallery-more-count {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(11, 92, 213, 0.1);
-  color: var(--blue);
-  font-size: 0.6rem;
-  font-weight: 800;
-  letter-spacing: 0;
+.gallery-more-arrow {
+  width: 13px;
+  height: 13px;
+  transition: transform 0.25s var(--ease-out);
+}
+
+.gallery-more:hover .gallery-more-arrow {
+  transform: translateY(2px);
 }
 
 .gallery-empty {

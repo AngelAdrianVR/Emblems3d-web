@@ -1482,9 +1482,6 @@
       (GALLERY_DATA[category.id] || []).some((entry) => !entryMissing(entry))
     );
 
-  const countVisible = (categoryId) =>
-    (GALLERY_DATA[categoryId] || []).filter((entry) => !entryMissing(entry)).length;
-
   const brandValueOf = (entry) =>
     entry && entry.brandId !== undefined && entry.brandId !== null && entry.brandId !== ""
       ? String(entry.brandId)
@@ -1512,35 +1509,24 @@
   function renderCategoryFilters() {
     if (!galleryFiltersEl) return;
     const categories = galleryCategories();
-    if (activeFilter !== "all" && !categories.some((category) => category.id === activeFilter)) {
-      activeFilter = "all";
+    if (!categories.length) {
+      galleryFiltersEl.textContent = "";
+      filterButtons = [];
+      return;
+    }
+    /* No hay pestaña "Todas": se muestra la primera categoría disponible */
+    if (!categories.some((category) => category.id === activeFilter)) {
+      activeFilter = categories[0].id;
     }
 
-    const total = categories.reduce((sum, category) => sum + countVisible(category.id), 0);
-    const tabs = [{ id: "all", label: t("gallery.all"), count: total }].concat(
-      categories.map((category) => ({
-        id: category.id,
-        label: pick(category.label),
-        count: countVisible(category.id)
-      }))
-    );
-
     galleryFiltersEl.textContent = "";
-    tabs.forEach((tab) => {
+    categories.forEach((category) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "filter";
-      button.dataset.filter = tab.id;
-
-      const name = document.createElement("span");
-      name.textContent = tab.label;
-      const count = document.createElement("span");
-      count.className = "filter-count";
-      count.textContent = String(tab.count);
-
-      button.appendChild(name);
-      button.appendChild(count);
-      button.addEventListener("click", () => setFilter(tab.id));
+      button.dataset.filter = category.id;
+      button.textContent = pick(category.label);
+      button.addEventListener("click", () => setFilter(category.id));
       galleryFiltersEl.appendChild(button);
     });
 
@@ -1601,16 +1587,7 @@
       button.className = "brand-option";
       button.dataset.brand = brand.value;
       button.setAttribute("role", "option");
-
-      const name = document.createElement("span");
-      name.className = "brand-option-name";
-      name.textContent = brand.name;
-      const count = document.createElement("span");
-      count.className = "brand-option-count";
-      count.textContent = String(brand.count);
-
-      button.appendChild(name);
-      button.appendChild(count);
+      button.textContent = brand.name;
       button.addEventListener("click", () => {
         setBrand(brand.value);
         setBrandMenu(false);
@@ -1703,9 +1680,7 @@
   function updateMoreTile() {
     if (!moreTile) return;
     const text = $(".gallery-more-text", moreTile);
-    const count = $(".gallery-more-count", moreTile);
     if (text) text.textContent = t("gallery.more");
-    if (count) count.textContent = "+" + pendingEntries.length;
   }
 
   /* Las galerías administrables pueden tener cientos de imágenes: se anexan por bloques */
@@ -1726,9 +1701,8 @@
       moreTile = document.createElement("button");
       moreTile.type = "button";
       moreTile.className = "gallery-more";
-      moreTile.innerHTML =
-        '<span class="gallery-more-text"></span>' +
-        '<span class="gallery-more-count" aria-hidden="true"></span>';
+      moreTile.innerHTML = '<span class="gallery-more-text"></span>' +
+        '<svg class="icon gallery-more-arrow" aria-hidden="true"><use href="#i-chevron"/></svg>';
       updateMoreTile();
       moreTile.addEventListener("click", appendGalleryChunk);
       (moreWrapEl || galleryGrid).appendChild(moreTile);

@@ -196,8 +196,8 @@ producto tenga esa marca en el ERP.
   (las estáticas). Las estáticas **no tienen marca**, así que solo se ven cuando el
   filtro de marca está en “Todas las marcas”; al elegir una marca se muestran
   únicamente las imágenes del ERP de esa marca.
-- Filtros de la galería: **pestañas de categoría con conteo**, **desplegable de
-  marcas** (`galeria.html?cat=llaveros&brand=bmw`) y selector **Fotos / Videos**
+- Filtros de la galería: **pestañas de categoría**, **desplegable de marcas**
+  (`galeria.html?cat=llaveros&brand=bmw`) y selector **Fotos / Videos**
   (por defecto Fotos).
 - Si borras una foto de `images/<categoría>/`, desaparece sola de la galería (el
   navegador recuerda el archivo faltante y deja de contarlo). Si agregas una foto
