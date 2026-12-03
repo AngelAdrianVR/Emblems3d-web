@@ -1167,6 +1167,10 @@
     function buildCarousel() {
       if (!track) return;
       const list = currentProducts();
+      if (!list.length) {
+        track.textContent = "";
+        return;
+      }
       const single = list.length < 2;
       const sequence = single ? [list[0]] : [list[list.length - 1]].concat(list, [list[0]]);
       track.classList.add("is-instant");
@@ -1255,6 +1259,14 @@
         const image = $("img", item);
         image.src = category.icon || product.img;
         image.alt = "";
+        /* Si la portada de la categoría ya no existe, prueba con la siguiente imagen */
+        let attempt = 0;
+        image.addEventListener("error", () => {
+          attempt += 1;
+          const next = category.products[attempt];
+          if (next && next.img) image.src = next.img;
+          else item.classList.add("is-noimg");
+        });
         $("strong", item).textContent = pick(category.label);
         const count = category.products.length;
         $("small", item).textContent = pad(count) + " " + t(count === 1 ? "hero.piece" : "hero.pieces");
@@ -1367,7 +1379,7 @@
       categoryIndex = 0;
       pos = 1;
       renderDock();
-      buildCarousel();
+      if (HERO_CATEGORIES.length) buildCarousel();
       scheduleAutoplay();
     };
 
@@ -1787,11 +1799,33 @@
     buildGallery();
   }
 
+  /* Tarjetas del catálogo en el inicio: muestran la primera imagen de su categoría */
+  function syncProductCards() {
+    $$("[data-cat-img]").forEach((img) => {
+      const category = GALLERY_CATEGORIES.find((item) => item.id === img.dataset.catImg);
+      const entry = category && (GALLERY_DATA[category.id] || [])[0];
+      if (!entry) return;
+
+      const src = imageSrc(entry, "hero");
+      if (!src || img.getAttribute("src") === src) return;
+      if (!img.dataset.fallback) img.dataset.fallback = img.getAttribute("src");
+      img.addEventListener(
+        "error",
+        () => {
+          if (img.dataset.fallback) img.src = img.dataset.fallback;
+        },
+        { once: true }
+      );
+      img.src = src;
+    });
+  }
+
   refreshGallery = () => {
     renderCategoryFilters();
     renderBrandFilters();
     renderMediaFilter();
     buildGallery();
+    syncProductCards();
   };
 
   langHooks.push(() => {
@@ -1876,6 +1910,9 @@
     buildGallery();
   }
 
+  /* En el inicio también se sincronizan las tarjetas del catálogo */
+  syncProductCards();
+
   /* El catálogo del panel se combina con las imágenes estáticas de config/gallery.js:
      las estáticas no tienen marca, así que solo se ven con "Todas las marcas". */
   function applyCatalog(catalog) {
@@ -1927,8 +1964,9 @@
 
     GALLERY_DATA = galleryData;
     GALLERY_CATEGORIES = galleryCats;
-    /* El carrusel del inicio sigue usando solo las imágenes del panel */
-    HERO_CATEGORIES = buildHeroCategories(remoteData, remoteCategories);
+    /* El carrusel del inicio usa el mismo catálogo: si una categoría no tiene
+       imágenes del panel, muestra sus imágenes estáticas en lugar de quedarse vacía */
+    HERO_CATEGORIES = buildHeroCategories(galleryData, galleryCats);
     applyUrlFilters();
     refreshHero();
     refreshGallery();

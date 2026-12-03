@@ -4876,6 +4876,10 @@ h1, h2, h3, h4, p {
   border-radius: 8px;
 }
 
+.cat-card.is-noimg .cat-media {
+  display: none;
+}
+
 .socials--footer a {
   background: transparent;
   border-color: rgba(255, 255, 255, 0.12);
