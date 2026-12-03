@@ -161,6 +161,30 @@ En cPanel → **Select PHP Version** → Extensions, activa **gd**.
 Con GD las miniaturas se generan redimensionadas (se descargan mucho más rápido);
 sin GD el proxy entrega la imagen original, que funciona pero pesa más.
 
+#### La carpeta `api/cache/` (¿pesa demasiado?)
+
+`api/cache/` **no forma parte del proyecto ni de GitHub** (está en `.gitignore`):
+son solo miniaturas que el propio servidor va generando al vuelo. No se suben en
+el deploy y puedes **vaciarla cuando quieras** desde cPanel → Administrador de
+archivos → `api/cache` → *Vaciar*: se vuelve a generar sola.
+
+Control de espacio en `api/.env`:
+
+```ini
+IMAGE_CACHE=on          # off = sirve las imágenes al vuelo sin guardar nada
+IMAGE_CACHE_TTL_DAYS=30 # borra las miniaturas con más de 30 días (0 = nunca)
+```
+
+Con `IMAGE_CACHE_TTL_DAYS` la carpeta se autolimpia (revisa una vez por hora, sin
+necesidad de cron), así nunca crece sin control.
+
+**¿Y usar el link directo del ERP en lugar del proxy?** Se puede, pero se pierde lo
+que hace rápido al sitio: las fotos del ERP llegan a tamaño completo (una sola
+imagen puede pesar 1–3 MB), el navegador tardaría mucho en la galería, gastarías
+más ancho de banda y, si la intranet se cae o cambia, las imágenes del sitio se
+rompen. Con el proxy + caché se sirven miniaturas de 40–80 KB y el sitio sigue
+funcionando aunque la intranet esté lenta.
+
 ### 8.4 Entrar al panel
 
 ```

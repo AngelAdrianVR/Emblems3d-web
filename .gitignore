@@ -13,3 +13,6 @@ api/data/error.log
 api/data/*.tmp
 api/cache/*
 !api/cache/.gitignore
+
+# Paquetes de despliegue
+*.zip

@@ -64,19 +64,35 @@ $cacheDir = __DIR__ . '/cache';
 if (!is_dir($cacheDir)) {
     @mkdir($cacheDir, 0775, true);
 }
-if (!is_dir($cacheDir) || !is_writable($cacheDir)) {
-    e3d_log('image: carpeta api/cache sin permisos de escritura');
-    e3d_image_fail();
+/* La caché usa disco del hosting (no del repositorio). Se puede desactivar con
+   IMAGE_CACHE=off en api/.env; si la carpeta no es escribible, se sirve igual. */
+$useCache = strtolower(trim((string) e3d_env('IMAGE_CACHE', 'on'))) !== 'off'
+    && is_dir($cacheDir)
+    && is_writable($cacheDir);
+if (!$useCache) {
+    e3d_log('image: caché desactivada o sin permisos de escritura; se sirve sin guardar');
+}
+
+/* Se purgan los archivos viejos una vez por hora (no requiere cron) */
+$cacheTtlDays = (int) e3d_env('IMAGE_CACHE_TTL_DAYS', '30');
+$cleanupMarker = $cacheDir . '/.cleanup';
+if ($useCache && (!is_file($cleanupMarker) || (time() - (int) @filemtime($cleanupMarker)) > 3600)) {
+    @touch($cleanupMarker);
+    e3d_cache_cleanup($cacheDir, $cacheTtlDays);
 }
 
 $canResize = extension_loaded('gd')
     && function_exists('imagecreatefromstring')
     && $mime !== 'image/gif'
     && !($mime === 'image/webp' && !function_exists('imagewebp'));
-$cacheFile = $cacheDir . '/' . $mediaId . ($canResize ? '-' . $width : '-orig') . '.' . $ext;
+
+/* La clave incluye el nombre del archivo: si en el ERP reemplazan la foto,
+   cambia la clave y no se sirve la anterior. */
+$version = substr(md5($fileName . '|' . $mime), 0, 8);
+$cacheFile = $cacheDir . '/' . $mediaId . '-' . $version . ($canResize ? '-' . $width : '-orig') . '.' . $ext;
 
 /* Servir desde caché */
-if (is_file($cacheFile) && filesize($cacheFile) > 0) {
+if ($useCache && is_file($cacheFile) && filesize($cacheFile) > 0) {
     e3d_send_image($cacheFile);
 }
 
@@ -138,27 +154,70 @@ if (!$info || empty($info[0]) || empty($info[1])) {
 }
 
 $saved = false;
-if ($canResize) {
-    $saved = e3d_resize_and_save($bytes, $cacheFile, $mime, $width);
-}
-if (!$saved) {
-    /* Sin GD o formato no redimensionable: se guarda el original en caché */
-    $cacheFile = $cacheDir . '/' . $mediaId . '-orig.' . $ext;
-    $saved = @file_put_contents($cacheFile, $bytes, LOCK_EX) !== false;
-}
-
-if (!$saved || !is_file($cacheFile)) {
-    /* Si no se pudo cachear, se sirve el original sin guardar */
-    header('Content-Type: ' . $mime);
-    header('Content-Length: ' . strlen($bytes));
-    header('Cache-Control: public, max-age=86400');
-    echo $bytes;
-    exit;
+if ($useCache) {
+    if ($canResize) {
+        $saved = e3d_resize_and_save($bytes, $cacheFile, $mime, $width);
+    }
+    if (!$saved) {
+        /* Sin GD o formato no redimensionable: se guarda el original en caché */
+        $cacheFile = $cacheDir . '/' . $mediaId . '-' . $version . '-orig.' . $ext;
+        $saved = @file_put_contents($cacheFile, $bytes, LOCK_EX) !== false;
+    }
 }
 
-e3d_send_image($cacheFile);
+if ($saved && is_file($cacheFile)) {
+    e3d_send_image($cacheFile);
+}
+
+/* Sin caché (o si no se pudo guardar): se redimensiona al vuelo y se envía */
+$body = $canResize ? e3d_resize_to_string($bytes, $mime, $width) : false;
+if ($body === false) {
+    $body = $bytes;
+}
+header('Content-Type: ' . $mime);
+header('Content-Length: ' . strlen($body));
+header('Cache-Control: public, max-age=86400');
+header('X-Content-Type-Options: nosniff');
+echo $body;
+exit;
 
 /* ---------- Utilidades de imagen ---------- */
+
+function e3d_cache_cleanup($dir, $ttlDays)
+{
+    if ($ttlDays <= 0) {
+        return;
+    }
+    $limit = time() - ($ttlDays * 86400);
+    $files = @glob($dir . '/*.{jpg,jpeg,png,webp,gif}', GLOB_BRACE);
+    if (!$files) {
+        return;
+    }
+    foreach ($files as $file) {
+        $mtime = (int) @filemtime($file);
+        if ($mtime > 0 && $mtime < $limit) {
+            @unlink($file);
+        }
+    }
+}
+
+function e3d_resize_to_string($bytes, $mime, $maxWidth)
+{
+    $tmp = @tempnam(sys_get_temp_dir(), 'e3dimg');
+    if ($tmp === false) {
+        return false;
+    }
+    @unlink($tmp);
+    $target = $tmp . '.img';
+
+    if (!e3d_resize_and_save($bytes, $target, $mime, $maxWidth)) {
+        @unlink($target);
+        return false;
+    }
+    $out = @file_get_contents($target);
+    @unlink($target);
+    return $out === false ? false : $out;
+}
 
 function e3d_resize_and_save($bytes, $target, $mime, $maxWidth)
 {
