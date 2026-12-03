@@ -94,18 +94,9 @@
 
     <section class="section gallery gallery--page" id="galeria">
       <div class="shell">
-        <div class="filters reveal" role="group" aria-label="Filtrar galería por categoría" data-i18n-aria="gallery.filters">
-          <button class="filter is-active" data-filter="emblemas" aria-pressed="true" data-en="Emblems">Emblemas</button>
-          <button class="filter" data-filter="llaveros" aria-pressed="false" data-en="Keychains">Llaveros</button>
-          <button class="filter" data-filter="portaplacas" aria-pressed="false" data-en="Plate frames">Porta placas</button>
-          <button class="filter" data-filter="overlays" aria-pressed="false" data-en="Overlays">Overlays</button>
-          <button class="filter" data-filter="mantas" aria-pressed="false" data-en="Unveiling covers">Mantas de develación</button>
-          <button class="filter" data-filter="tapetes" aria-pressed="false" data-en="Floor mats">Tapetes</button>
-          <button class="filter" data-filter="parasoles" aria-pressed="false" data-en="Sunshades">Parasoles</button>
-          <button class="filter" data-filter="perfumeros" aria-pressed="false" data-en="Air fresheners">Perfumeros</button>
-          <button class="filter" data-filter="pines" aria-pressed="false" data-en="Pins">Pines</button>
-          <button class="filter" data-filter="portadocumentos" aria-pressed="false" data-en="Document holders">Porta documentos</button>
-        </div>
+        <div class="filters reveal" id="galleryFilters" role="group" aria-label="Filtrar galería por categoría" data-i18n-aria="gallery.filters"></div>
+
+        <div class="filters filters--brands reveal" id="brandFilters" role="group" aria-label="Filtrar galería por marca" data-i18n-aria="gallery.brandsFilter" hidden></div>
 
         <div class="gallery-grid reveal" id="galleryGrid" style="--d:.12s"></div>
 

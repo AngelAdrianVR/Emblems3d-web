@@ -31,6 +31,7 @@
       "gallery.title": 'Trabajos que hablan <em class="serif">por sí solos.</em>',
       "gallery.subtitle": "Una muestra de piezas creadas para marcas de distintos sectores. Filtra por categoría y toca cualquier imagen para verla en grande.",
       "gallery.filters": "Filtrar galería por categoría",
+      "gallery.brandsFilter": "Filtrar galería por marca",
       "gallery.foot": "Más de 500 proyectos entregados en México y Estados Unidos.",
       "gallery.lightbox": "Vista ampliada de la galería",
       "gallery.close": "Cerrar vista ampliada",
@@ -39,6 +40,10 @@
       "gallery.video": "Video",
       "gallery.videoSoon": "Video próximamente",
       "gallery.videoAria": "Ver video",
+      "gallery.all": "Todas",
+      "gallery.allBrands": "Todas las marcas",
+      "gallery.more": "Ver más imágenes",
+      "gallery.empty": "Aún no hay imágenes en esta selección.",
       "gallery.zoomGroup": "Zoom de la imagen",
       "gallery.zoomIn": "Acercar imagen",
       "gallery.zoomOut": "Alejar imagen",
@@ -350,6 +355,7 @@
       "gallery.title": 'Work that <em class="serif">speaks for itself.</em>',
       "gallery.subtitle": "A selection of pieces created for brands across industries. Filter by category and tap any image to view it larger.",
       "gallery.filters": "Filter gallery by category",
+      "gallery.brandsFilter": "Filter gallery by brand",
       "gallery.foot": "Over 500 projects delivered in Mexico and the United States.",
       "gallery.lightbox": "Enlarged gallery view",
       "gallery.close": "Close enlarged view",
@@ -358,6 +364,10 @@
       "gallery.video": "Video",
       "gallery.videoSoon": "Video coming soon",
       "gallery.videoAria": "Play video",
+      "gallery.all": "All",
+      "gallery.allBrands": "All brands",
+      "gallery.more": "Show more images",
+      "gallery.empty": "No images in this selection yet.",
       "gallery.zoomGroup": "Image zoom",
       "gallery.zoomIn": "Zoom in",
       "gallery.zoomOut": "Zoom out",
@@ -1037,8 +1047,10 @@
     counters.forEach(runCounter);
   }
 
-  const GALLERY_DATA = window.E3D_GALLERY || {};
-  const GALLERY_CATEGORIES = [
+  /* Catálogo de la galería. Por defecto se usa config/gallery.js (estático)
+     y, si la API del panel responde, se sustituye por el catálogo administrable. */
+  let GALLERY_DATA = window.E3D_GALLERY || {};
+  let GALLERY_CATEGORIES = [
     { id: "emblemas", label: { es: "Emblemas", en: "Emblems" } },
     { id: "llaveros", label: { es: "Llaveros", en: "Keychains" } },
     { id: "portaplacas", label: { es: "Porta placas", en: "Plate frames" } },
@@ -1050,12 +1062,24 @@
     { id: "pines", label: { es: "Pines", en: "Pins" } },
     { id: "portadocumentos", label: { es: "Porta documentos", en: "Document holders" } }
   ];
+  /* Las entradas estáticas traen "file"; el catálogo administrable trae URLs por tamaño */
+  const imageSrc = (entry, size) => {
+    if (entry && entry.sizes && entry.sizes[size]) return entry.sizes[size];
+    if (entry && entry.src) return entry.src;
+    return "images/" + (entry ? entry.file : "");
+  };
+
+  const buildHeroCategories = () =>
+    GALLERY_CATEGORIES.map((category) => ({
+      id: category.id,
+      label: category.label,
+      products: (GALLERY_DATA[category.id] || []).map((entry) => ({ img: imageSrc(entry, "hero") }))
+    })).filter((category) => category.products.length);
+
   /* Hero: carrusel de productos y selector de categorías */
-  const HERO_CATEGORIES = GALLERY_CATEGORIES.map((category) => ({
-    id: category.id,
-    label: category.label,
-    products: (GALLERY_DATA[category.id] || []).map((entry) => ({ img: "images/" + entry.file }))
-  })).filter((category) => category.products.length);
+  let HERO_CATEGORIES = buildHeroCategories();
+  let refreshHero = () => {};
+  let refreshGallery = () => {};
 
   const hero = $(".hero");
   const heroDock = hero ? $("[data-hero-dock]", hero) : null;
@@ -1326,6 +1350,14 @@
     buildCarousel();
     scheduleAutoplay();
 
+    refreshHero = () => {
+      categoryIndex = 0;
+      pos = 1;
+      renderDock();
+      buildCarousel();
+      scheduleAutoplay();
+    };
+
     langHooks.push(renderDock);
     /* Inclinación sutil del escenario (sin efectos de luz) */
     if (carousel && canHover && !prefersReduced) {
@@ -1371,11 +1403,18 @@
     }
   }
 
-  /* Galería: se genera desde config/gallery.js con todas las imágenes */
+  /* Galería: se genera desde config/gallery.js (o desde el catálogo administrable) */
   const galleryGrid = $("#galleryGrid");
-  const filterButtons = $$(".filter");
+  const galleryFiltersEl = $("#galleryFilters");
+  const brandFiltersEl = $("#brandFilters");
   const GALLERY_VIDEO = window.E3D_GALLERY_VIDEO || {};
+  const GALLERY_CHUNK = 45;
   let galleryItems = [];
+  let filterButtons = [];
+  let activeFilter = "all";
+  let activeBrand = "all";
+  let pendingEntries = [];
+  let moreTile = null;
   let videoTile = null;
 
   const videoCaption = () =>
@@ -1415,95 +1454,329 @@
     return tile;
   }
 
+  const galleryCategories = () =>
+    GALLERY_CATEGORIES.filter((category) => (GALLERY_DATA[category.id] || []).length);
+
+  const brandValueOf = (entry) =>
+    entry && entry.brandId !== undefined && entry.brandId !== null && entry.brandId !== ""
+      ? String(entry.brandId)
+      : entry && entry.brand
+        ? "n:" + String(entry.brand)
+        : "";
+
+  /* Marcas disponibles dentro de la categoría activa */
+  function availableBrands(categoryId) {
+    const map = new Map();
+    galleryCategories().forEach((category) => {
+      if (categoryId !== "all" && category.id !== categoryId) return;
+      (GALLERY_DATA[category.id] || []).forEach((entry) => {
+        const value = brandValueOf(entry);
+        if (!value || !entry.brand) return;
+        if (!map.has(value)) map.set(value, { value: value, name: entry.brand, count: 0 });
+        map.get(value).count += 1;
+      });
+    });
+    return Array.from(map.values()).sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+    );
+  }
+
+  function renderCategoryFilters() {
+    if (!galleryFiltersEl) return;
+    const categories = galleryCategories();
+    if (activeFilter !== "all" && !categories.some((category) => category.id === activeFilter)) {
+      activeFilter = "all";
+    }
+
+    galleryFiltersEl.textContent = "";
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "filter";
+    all.dataset.filter = "all";
+    all.textContent = t("gallery.all");
+    galleryFiltersEl.appendChild(all);
+
+    categories.forEach((category) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "filter";
+      button.dataset.filter = category.id;
+      button.textContent = pick(category.label);
+      galleryFiltersEl.appendChild(button);
+    });
+
+    filterButtons = $$(".filter", galleryFiltersEl);
+    filterButtons.forEach((button) => {
+      const active = button.dataset.filter === activeFilter;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+      button.addEventListener("click", () => setFilter(button.dataset.filter));
+    });
+  }
+
+  function renderBrandFilters() {
+    if (!brandFiltersEl) return;
+    const brands = availableBrands(activeFilter);
+    if (activeBrand !== "all" && !brands.some((brand) => brand.value === activeBrand)) {
+      activeBrand = "all";
+    }
+    if (!brands.length) {
+      brandFiltersEl.textContent = "";
+      brandFiltersEl.hidden = true;
+      return;
+    }
+
+    brandFiltersEl.hidden = false;
+    brandFiltersEl.textContent = "";
+
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "filter";
+    all.dataset.brand = "all";
+    all.textContent = t("gallery.allBrands");
+    brandFiltersEl.appendChild(all);
+
+    brands.forEach((brand) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "filter";
+      button.dataset.brand = brand.value;
+      button.textContent = brand.name;
+      const count = document.createElement("span");
+      count.className = "filter-count";
+      count.textContent = String(brand.count);
+      button.appendChild(count);
+      brandFiltersEl.appendChild(button);
+    });
+
+    $$(".filter", brandFiltersEl).forEach((button) => {
+      const active = button.dataset.brand === activeBrand;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+      button.addEventListener("click", () => setBrand(button.dataset.brand));
+    });
+  }
+
+  /* Entradas visibles según categoría y marca */
+  function collectEntries() {
+    const list = [];
+    galleryCategories().forEach((category) => {
+      if (activeFilter !== "all" && category.id !== activeFilter) return;
+      (GALLERY_DATA[category.id] || []).forEach((entry) => {
+        if (activeBrand !== "all" && brandValueOf(entry) !== activeBrand) return;
+        list.push({ category: category, entry: entry });
+      });
+    });
+    return list;
+  }
+
+  function buildGalleryItem(entry, category) {
+    const caption = entry.label || category.label.es;
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "gallery-item";
+    item.dataset.cat = category.id;
+    item.dataset.label = category.label.es;
+    item.dataset.labelEn = category.label.en;
+    item.dataset.caption = caption;
+    item.dataset.captionEn = entry.labelEn || caption;
+    item.dataset.full = imageSrc(entry, "full");
+    item.innerHTML =
+      '<img loading="lazy" decoding="async">' +
+      '<span class="gallery-cap"></span>' +
+      '<span class="gallery-plus"><svg class="icon"><use href="#i-plus"/></svg></span>';
+
+    const img = $("img", item);
+    img.src = imageSrc(entry, "thumb");
+    img.alt = entry.label ? caption + " · " + category.label.es : category.label.es;
+
+    const cap = $(".gallery-cap", item);
+    cap.textContent = caption;
+    cap.dataset.esText = caption;
+    cap.dataset.en = entry.labelEn || caption;
+
+    item.addEventListener("click", () => openLightbox(item));
+    return item;
+  }
+
+  /* Las galerías administrables pueden tener cientos de imágenes: se anexan por bloques */
+  function appendGalleryChunk() {
+    if (!galleryGrid) return;
+    if (moreTile) {
+      moreTile.remove();
+      moreTile = null;
+    }
+
+    pendingEntries.splice(0, GALLERY_CHUNK).forEach(({ entry, category }) => {
+      const item = buildGalleryItem(entry, category);
+      galleryGrid.appendChild(item);
+      galleryItems.push(item);
+    });
+
+    if (pendingEntries.length) {
+      moreTile = document.createElement("button");
+      moreTile.type = "button";
+      moreTile.className = "gallery-more";
+      moreTile.textContent = t("gallery.more");
+      moreTile.addEventListener("click", appendGalleryChunk);
+      galleryGrid.appendChild(moreTile);
+    }
+  }
+
   function buildGallery() {
     if (!galleryGrid) return;
     galleryGrid.textContent = "";
+    galleryItems = [];
+    videoTile = null;
+    moreTile = null;
 
-    const videoCategory = GALLERY_CATEGORIES.find((category) => (GALLERY_DATA[category.id] || []).length);
-    videoTile = videoCategory ? buildVideoTile(videoCategory) : null;
-    if (videoTile) galleryGrid.appendChild(videoTile);
+    const entries = collectEntries();
+    if (!entries.length) {
+      pendingEntries = [];
+      const empty = document.createElement("p");
+      empty.className = "gallery-empty";
+      empty.textContent = t("gallery.empty");
+      galleryGrid.appendChild(empty);
+      return;
+    }
 
-    GALLERY_CATEGORIES.forEach((category) => {
-      const entries = GALLERY_DATA[category.id] || [];
-      entries.forEach((entry) => {
-        const caption = entry.label || category.label.es;
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = "gallery-item";
-        item.dataset.cat = category.id;
-        item.dataset.label = category.label.es;
-        item.dataset.labelEn = category.label.en;
-        item.dataset.caption = caption;
-        item.dataset.captionEn = entry.labelEn || caption;
-        item.dataset.full = "images/" + entry.file;
-        item.innerHTML =
-          '<img loading="lazy" decoding="async">' +
-          '<span class="gallery-cap"></span>' +
-          '<span class="gallery-plus"><svg class="icon"><use href="#i-plus"/></svg></span>';
+    if (activeBrand === "all") {
+      videoTile = buildVideoTile(entries[0].category);
+      galleryGrid.appendChild(videoTile);
+      galleryItems.push(videoTile);
+    }
 
-        const img = $("img", item);
-        img.src = "images/" + entry.file;
-        img.alt = entry.label ? caption + " · " + category.label.es : category.label.es;
-
-        const cap = $(".gallery-cap", item);
-        cap.textContent = caption;
-        cap.dataset.en = entry.labelEn || caption;
-
-        item.addEventListener("click", () => openLightbox(item));
-        galleryGrid.appendChild(item);
-      });
-    });
-    galleryItems = $$(".gallery-item", galleryGrid).filter((item) => item.dataset.full || item.dataset.video);
+    pendingEntries = entries;
+    appendGalleryChunk();
     galleryGrid.classList.add("is-inview");
   }
+
+  function setFilter(filter) {
+    activeFilter = filter || "all";
+    filterButtons.forEach((button) => {
+      const active = button.dataset.filter === activeFilter;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    renderBrandFilters();
+    buildGallery();
+  }
+
+  function setBrand(brand) {
+    activeBrand = brand || "all";
+    $$(".filter", brandFiltersEl || document).forEach((button) => {
+      if (!button.dataset.brand) return;
+      const active = button.dataset.brand === activeBrand;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    buildGallery();
+  }
+
+  refreshGallery = () => {
+    renderCategoryFilters();
+    renderBrandFilters();
+    buildGallery();
+  };
 
   langHooks.push(() => {
     if (!galleryGrid) return;
     const tile = $(".gallery-item--video", galleryGrid);
-    if (!tile) return;
-    const caption = videoCaption();
-    const cap = $(".gallery-cap", tile);
-    if (cap) cap.textContent = caption;
-    tile.dataset.caption = caption;
-    tile.dataset.captionEn = caption;
-    if (tile.dataset.video) tile.setAttribute("aria-label", t("gallery.videoAria") + " · " + caption);
+    if (tile) {
+      const caption = videoCaption();
+      const cap = $(".gallery-cap", tile);
+      if (cap) cap.textContent = caption;
+      tile.dataset.caption = caption;
+      tile.dataset.captionEn = caption;
+      if (tile.dataset.video) tile.setAttribute("aria-label", t("gallery.videoAria") + " · " + caption);
+    }
+    if (moreTile) moreTile.textContent = t("gallery.more");
+    if (galleryFiltersEl) {
+      renderCategoryFilters();
+      renderBrandFilters();
+    }
   });
 
-  function applyGalleryFilter(filter) {
-    galleryItems.forEach((item) => {
-      item.hidden = item.dataset.cat !== filter;
-    });
-    if (videoTile) videoTile.hidden = videoTile.dataset.cat !== filter;
-  }
+  /* Permite abrir la galería con filtros ya aplicados: galeria.html?cat=llaveros&brand=bmw */
+  function applyUrlFilters() {
+    if (!window.URLSearchParams) return;
+    const params = new URLSearchParams(window.location.search);
+    const requested = (params.get("cat") || "").trim().toLowerCase();
+    const requestedBrand = (params.get("brand") || "").trim().toLowerCase();
 
-  filterButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      filterButtons.forEach((other) => {
-        const active = other === button;
-        other.classList.toggle("is-active", active);
-        other.setAttribute("aria-pressed", String(active));
-      });
-      applyGalleryFilter(button.dataset.filter);
-    });
-  });
-
-  if (galleryGrid) {
-    buildGallery();
-    /* Permite abrir la galería con una categoría ya filtrada: galeria.html?cat=llaveros */
-    const requestedFilter = (new URLSearchParams(window.location.search).get("cat") || "").toLowerCase();
-    const initialFilter =
-      filterButtons.find((button) => button.dataset.filter === requestedFilter) ||
-      filterButtons.find((button) => button.classList.contains("is-active")) ||
-      filterButtons[0];
-    if (initialFilter) {
-      filterButtons.forEach((button) => {
-        const active = button === initialFilter;
-        button.classList.toggle("is-active", active);
-        button.setAttribute("aria-pressed", String(active));
-      });
-      applyGalleryFilter(initialFilter.dataset.filter);
+    if (requested && galleryCategories().some((category) => category.id === requested)) {
+      activeFilter = requested;
+    }
+    if (requestedBrand) {
+      const match = availableBrands(activeFilter).find(
+        (brand) =>
+          brand.value.toLowerCase() === requestedBrand ||
+          brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") === requestedBrand
+      );
+      if (match) activeBrand = match.value;
     }
   }
+
+  if (galleryGrid) {
+    applyUrlFilters();
+    renderCategoryFilters();
+    renderBrandFilters();
+    buildGallery();
+  }
+
+  /* El catálogo administrable sustituye a config/gallery.js cuando la API responde.
+     Si la API no está disponible (o no hay categorías creadas) se conserva el catálogo estático. */
+  function applyCatalog(catalog) {
+    const data = {};
+    const categories = [];
+
+    (catalog.categories || []).forEach((category) => {
+      const slug = String(category.slug || category.id || "").trim();
+      if (!slug) return;
+      const nameEs = (category.name && category.name.es) || slug;
+      const nameEn = (category.name && category.name.en) || nameEs;
+
+      const entries = (category.items || [])
+        .filter((item) => item && Number(item.mediaId) > 0)
+        .map((item) => {
+          const base = "api/image.php?m=" + encodeURIComponent(item.mediaId);
+          return {
+            sizes: { hero: base + "&w=900", thumb: base + "&w=520", full: base + "&w=1600" },
+            label: item.name || "",
+            labelEn: item.name || "",
+            brand: item.brand || "",
+            brandId: item.brandId === undefined ? null : item.brandId
+          };
+        });
+
+      if (!entries.length) return;
+      data[slug] = entries;
+      categories.push({ id: slug, label: { es: nameEs, en: nameEn } });
+    });
+
+    if (!categories.length) return false;
+
+    GALLERY_DATA = data;
+    GALLERY_CATEGORIES = categories;
+    HERO_CATEGORIES = buildHeroCategories();
+    applyUrlFilters();
+    refreshHero();
+    refreshGallery();
+    return true;
+  }
+
+  (function loadCatalog() {
+    if (!window.fetch || !window.URLSearchParams) return;
+    const endpoint = document.body.dataset.catalog || "api/gallery.php";
+    window
+      .fetch(endpoint, { cache: "no-cache", headers: { Accept: "application/json" } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (payload && Array.isArray(payload.categories)) applyCatalog(payload);
+      })
+      .catch(() => {});
+  })();
+
 
   /* Lightbox */
   const lightbox = $("#lightbox");

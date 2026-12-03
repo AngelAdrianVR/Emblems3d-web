@@ -3,3 +3,12 @@ server/.env.local
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Configuración y datos del panel de administración
+api/.env
+api/.env.production
+api/data/backups/
+api/data/error.log
+api/data/*.tmp
+api/cache/*
+!api/cache/.gitignore

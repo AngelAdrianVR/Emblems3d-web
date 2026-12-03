@@ -10,6 +10,8 @@ Sube **todo el proyecto** a `public_html` (o a la carpeta de tu dominio), incluy
 - `index.html`, `galeria.html`, `script.js`, `components.js`, `styles.css`
 - `config/` (asesores, catálogo y galería)
 - `api/chat/index.php`
+- `api/` completo (galería administrable: `gallery.php`, `image.php`, `admin/`, `data/`, `cache/`)
+- `admin/` (panel de administración)
 - `server/.env` (solo el archivo del token) — está protegido por `.htaccess`
 - `.htaccess` (muy importante: sin él, Apache podría servir `.env`)
 - SEO: `robots.txt`, `sitemap.xml`, `llms.txt` e `images/og-emblemas3d.jpg`
@@ -116,10 +118,101 @@ del navegador (Ctrl + F5).
 | “IA conectada” y luego “Modo local” | El POST caía en el 301 de `/api/chat` | Sube el `script.js` y `.htaccess` actualizados (punto 5) |
 | Sigue en “Modo local” | Endpoint o salida bloqueada | Abre `?diag=1&test=1` y revisa el campo `test` |
 
-## 7. Seguridad
+## 8. Galería administrable y panel de administración
+
+La galería del sitio (carrusel del inicio + página `galeria.html`) puede alimentarse
+desde el ERP sin tocar la base de datos: el panel guarda **solo** qué imágenes
+(`media.id`) pertenecen a cada categoría, y el sitio las pide al ERP por medio de
+un proxy con caché.
+
+### 8.1 Configurar la conexión (`api/.env`)
+
+Copia `api/.env.example` como **`api/.env`** (nunca lo subas a GitHub) y ajusta:
+
+```
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=dtwcommx_e3dusa2
+DB_USERNAME=dtwcommx_admin
+DB_PASSWORD=tu-contraseña-del-erp
+
+ERP_MEDIA_BASE=https://www.intranetemblems3d.dtw.com.mx/storage
+# Opcional (más rápido): ruta del disco public del ERP
+# ERP_STORAGE_PATH=/home/USUARIO/ruta-al-erp/storage/app/public
+
+ADMIN_USER=Admin
+ADMIN_PASSWORD=e3d
+```
+
+- La cuenta de MySQL solo necesita **SELECT** sobre el ERP (el proyecto no escribe nada).
+- Si `ERP_STORAGE_PATH` no está definido, las imágenes se descargan por HTTPS
+  desde `ERP_MEDIA_BASE` y se guardan en `api/cache/`.
+
+### 8.2 Permisos de carpetas
+
+En cPanel → Administrador de archivos, deja **escribibles** (`755` o `775`):
+
+- `api/data/` — guarda el catálogo (`gallery.php`) y los respaldos en `api/data/backups/`
+- `api/cache/` — miniaturas generadas
+
+### 8.3 Recomendado: extensión GD
+
+En cPanel → **Select PHP Version** → Extensions, activa **gd**.
+Con GD las miniaturas se generan redimensionadas (se descargan mucho más rápido);
+sin GD el proxy entrega la imagen original, que funciona pero pesa más.
+
+### 8.4 Entrar al panel
+
+```
+https://tudominio.com/admin/
+```
+
+Usuario **Admin** / contraseña **e3d** (cámbialos en `api/.env`).
+Desde ahí puedes:
+
+1. **Crear categorías** (Emblemas, Llaveros, Porta placas, etc.) con nombre en
+   español e inglés y un *slug* que se usa en la URL (`galeria.html?cat=llaveros`).
+2. **Agregar imágenes** con el buscador por **nombre o código** del producto
+   (o filtrando por marca). Cada resultado muestra la miniatura real del ERP.
+3. **Filtrar por marca/agencia** dentro de la categoría y quitar imágenes.
+4. Todo se guarda solo (verás “Guardado ✓”). Los respaldos se acumulan en
+   `api/data/backups/` (se conservan los últimos 20).
+
+Las marcas/agencias **no** se capturan a mano: se toman de `brands` del ERP según
+el producto de cada imagen. Si necesitas agrupar por agencia, basta con que el
+producto tenga esa marca en el ERP.
+
+### 8.5 Cómo se refleja en el sitio
+
+- `api/gallery.php` publica el catálogo (categorías, imágenes y marcas con conteo).
+- `script.js` lo consume al cargar: el carrusel del inicio y la galería muestran
+  las categorías e imágenes del panel, y la galería agrega una segunda fila de
+  filtros por marca (`galeria.html?cat=llaveros&brand=bmw`).
+- Si la API no responde o no hay categorías creadas, el sitio usa el catálogo
+  estático de `config/gallery.js` (no se rompe nada).
+- Las imágenes se sirven por `api/image.php?m=<mediaId>&w=<ancho>` con caché de
+  30 días, así que las fotos del ERP **no** se copian al hosting.
+
+### 8.6 Si algo falla
+
+| Síntoma | Causa probable | Solución |
+| --- | --- | --- |
+| `/admin/` regresa 404 | No se subió la carpeta `admin/` | Vuelve a subir `admin/` |
+| “No se pudo consultar los productos del ERP” | Credenciales o host de MySQL | Revisa `api/.env` |
+| Las miniaturas salen en blanco | `ERP_MEDIA_BASE` incorrecto o sin salida HTTPS | Prueba `api/image.php?m=3420&w=400` |
+| “No se pudo guardar el catálogo” | `api/data/` sin permisos de escritura | Ajusta permisos a 775 |
+| Los cambios no se ven en el sitio | Caché del navegador | Recarga con Ctrl + F5 (el JSON se revalida solo) |
+| La galería muestra las fotos viejas | Catálogo vacío (fallback estático) | Crea al menos una categoría con imágenes |
+
+## 9. Seguridad
 
 - El token **nunca** se envía al navegador: solo lo usa el PHP del servidor.
 - `.htaccess` bloquea archivos que empiezan con punto (`.env`, `.git`, `.htaccess`)
   y las carpetas `/server` y `/node_modules`.
 - Hay límite de 25 consultas cada 10 minutos por IP.
 - No compartas `server/.env` ni lo subas a GitHub (ya está en `.gitignore`).
+- `api/.env` (contraseña del ERP y del panel) tampoco debe subirse a GitHub: usa
+  `api/.env.production` o créalo directo en el hosting.
+- El panel limita los intentos de acceso (8 cada 15 minutos) y usa token CSRF en
+  cada guardado. Cierra sesión si entras desde una computadora compartida.
+

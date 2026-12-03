@@ -1,0 +1,16 @@
+# Sin listados de directorio
+Options -Indexes
+
+# Protege archivos de configuración y datos
+<FilesMatch "^\.env">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# El JSON del catálogo y sus respaldos nunca se sirven como texto
+RedirectMatch 404 (?i)/api/data(/|$)

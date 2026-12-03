@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel de administración · Emblemas 3D</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" href="../images/isoLogoEmblems.png">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+  <!-- Inicio de sesión -->
+  <section class="login" id="loginView">
+    <form class="login-card" id="loginForm">
+      <img class="login-logo" src="../images/isoLogoEmblems.png" alt="Emblemas 3D">
+      <h1>Panel de administración</h1>
+      <p class="login-sub">Galería y carrusel de productos</p>
+
+      <label class="field">
+        <span>Usuario</span>
+        <input id="loginUser" name="username" autocomplete="username" required>
+      </label>
+      <label class="field">
+        <span>Contraseña</span>
+        <input id="loginPass" name="password" type="password" autocomplete="current-password" required>
+      </label>
+
+      <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Entrar</button>
+      <p class="login-error" id="loginError" hidden></p>
+      <a class="login-back" href="../index.html">← Volver al sitio</a>
+    </form>
+  </section>
+
+  <!-- Aplicación -->
+  <div class="app" id="appView" hidden>
+    <header class="topbar">
+      <div class="topbar-brand">
+        <img src="../images/isoLogoEmblems.png" alt="">
+        <div>
+          <strong>Emblemas 3D</strong>
+          <span>Panel de administración</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost" href="../galeria.html" target="_blank" rel="noopener">Ver galería</a>
+        <button class="btn btn-ghost" id="logoutBtn" type="button">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <h2>Categorías</h2>
+          <button class="btn btn-primary btn-sm" id="newCategoryBtn" type="button">+ Nueva</button>
+        </div>
+        <ul class="cat-list" id="catList"></ul>
+        <div class="sidebar-note" id="sideNote"></div>
+      </aside>
+
+      <main class="content">
+        <div class="empty" id="emptyState">
+          <h2>Empieza creando una categoría</h2>
+          <p>Las categorías que crees aquí aparecen en el carrusel del inicio y en los filtros de la galería.</p>
+          <button class="btn btn-primary" id="emptyNewBtn" type="button">Crear categoría</button>
+        </div>
+
+        <section class="editor" id="categoryEditor" hidden>
+          <header class="editor-head">
+            <div class="fields">
+              <label class="field">
+                <span>Nombre (ES)</span>
+                <input id="catNameEs" maxlength="120" placeholder="Llaveros">
+              </label>
+              <label class="field">
+                <span>Nombre (EN)</span>
+                <input id="catNameEn" maxlength="120" placeholder="Keychains">
+              </label>
+              <label class="field">
+                <span>Slug</span>
+                <input id="catSlug" maxlength="60" spellcheck="false" placeholder="llaveros">
+              </label>
+            </div>
+            <div class="editor-actions">
+              <span class="save-state" id="saveState"></span>
+              <button class="btn btn-danger-ghost" id="deleteCategoryBtn" type="button">Eliminar categoría</button>
+            </div>
+          </header>
+
+          <div class="brand-bar" id="brandBar"></div>
+
+          <div class="toolbar">
+            <input class="search" id="itemSearch" type="search" placeholder="Buscar en esta categoría por nombre, código o marca…">
+            <button class="btn btn-primary" id="addImagesBtn" type="button">+ Agregar imágenes</button>
+          </div>
+
+          <div class="items-grid" id="itemsGrid"></div>
+
+          <div class="empty empty--inline" id="itemsEmpty" hidden>
+            <p>Aún no hay imágenes en esta categoría.</p>
+            <button class="btn btn-primary" id="emptyAddBtn" type="button">Agregar imágenes de productos</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Selector de imágenes del ERP -->
+  <div class="modal" id="pickerModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+      <header class="modal-head">
+        <div>
+          <h3 id="pickerTitle">Agregar imágenes de productos</h3>
+          <p id="pickerSubtitle">Busca por nombre o código del producto en el ERP.</p>
+        </div>
+        <button class="icon-btn" id="pickerClose" type="button" aria-label="Cerrar">×</button>
+      </header>
+
+      <div class="picker-filters">
+        <input id="pickerSearch" type="search" placeholder="Nombre o código del producto…">
+        <input id="pickerBrand" list="brandOptions" placeholder="Marca (opcional)" autocomplete="off">
+        <datalist id="brandOptions"></datalist>
+        <button class="btn btn-primary" id="pickerGo" type="button">Buscar</button>
+      </div>
+
+      <div class="picker-results" id="pickerResults"></div>
+
+      <footer class="modal-foot">
+        <span id="pickerInfo"></span>
+        <button class="btn btn-ghost" id="pickerMore" type="button" hidden>Cargar más</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
