@@ -11,6 +11,7 @@ if (function_exists('mb_substr')) {
     $q = substr($q, 0, 120);
 }
 $brandId = isset($_GET['brand']) ? (int) $_GET['brand'] : 0;
+$familyId = isset($_GET['family']) ? (int) $_GET['family'] : 0;
 $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
 $page = min($page, 400);
 $perPage = 24;
@@ -28,6 +29,10 @@ if ($q !== '') {
 if ($brandId > 0) {
     $where[] = 'p.brand_id = ?';
     $params[] = $brandId;
+}
+if ($familyId > 0) {
+    $where[] = 'p.product_family_id = ?';
+    $params[] = $familyId;
 }
 
 $whereSql = implode(' AND ', $where);
@@ -90,6 +95,7 @@ e3d_json(array(
     'ok' => true,
     'query' => $q,
     'brand' => $brandId,
+    'family' => $familyId,
     'page' => $page,
     'perPage' => $perPage,
     'total' => $total,

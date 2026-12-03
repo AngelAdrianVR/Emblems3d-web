@@ -184,9 +184,26 @@ a { color: inherit; }
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+.picker-filters select {
+  flex: 0 1 190px;
+  min-width: 150px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
 .field input:focus,
 .search:focus,
-.picker-filters input:focus {
+.picker-filters input:focus,
+.picker-filters select:focus {
   border-color: rgba(11, 92, 213, 0.55);
   box-shadow: 0 0 0 3px rgba(11, 92, 213, 0.12);
 }

@@ -30,7 +30,7 @@
     saveTimer: null,
     slugLocked: false,
     nameEnLocked: false,
-    picker: { q: "", brand: "", page: 1, pages: 1, total: 0, loading: false, items: [] }
+    picker: { q: "", brand: "", family: 0, page: 1, pages: 1, total: 0, loading: false, items: [] }
   };
 
   var toastTimer = null;
@@ -56,6 +56,15 @@
   function slugify(text) {
     var value = String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return value.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  }
+
+  function normalizeText(text) {
+    return String(text || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
   }
 
   function imageUrl(mediaId, width) {
@@ -175,9 +184,24 @@
           option.value = brand.name;
           list.appendChild(option);
         });
+
+        var familySelect = $("#pickerFamily");
+        if (familySelect) {
+          familySelect.textContent = "";
+          var all = document.createElement("option");
+          all.value = "0";
+          all.textContent = "Todas las familias";
+          familySelect.appendChild(all);
+          (meta.families || []).forEach(function (family) {
+            var option = document.createElement("option");
+            option.value = String(family.id);
+            option.textContent = family.name;
+            familySelect.appendChild(option);
+          });
+        }
       })
       .catch(function () {
-        state.meta = { brands: [] };
+        state.meta = { brands: [], families: [] };
       });
   }
 
@@ -549,13 +573,35 @@
     return 0;
   }
 
+  /* Familia del ERP que corresponde al nombre de la categoría (Llaveros → Llavero) */
+  function familyGuessForCategory(cat) {
+    var families = state.meta.families || [];
+    if (!cat || !families.length) return 0;
+    var name = normalizeText(cat.name.es || cat.slug || "");
+    if (!name) return 0;
+    var singular = name.replace(/s$/, "");
+
+    var exact = families.find(function (family) {
+      return normalizeText(family.name) === name || normalizeText(family.name) === singular;
+    });
+    if (exact) return Number(exact.id);
+
+    var partial = families.find(function (family) {
+      var key = normalizeText(family.name);
+      return key && (name.indexOf(key) === 0 || key.indexOf(singular) === 0);
+    });
+    return partial ? Number(partial.id) : 0;
+  }
+
   function openPicker() {
     var cat = currentCategory();
     if (!cat) return;
-    state.picker = { q: "", brand: "", page: 1, pages: 1, total: 0, loading: false, items: [] };
+    state.picker = { q: "", brand: "", family: 0, page: 1, pages: 1, total: 0, loading: false, items: [] };
     $("#pickerSubtitle").textContent = "Agregando a: " + (cat.name.es || cat.slug);
     $("#pickerSearch").value = "";
     $("#pickerBrand").value = "";
+    $("#pickerFamily").value = String(familyGuessForCategory(cat));
+    state.picker.family = Number($("#pickerFamily").value) || 0;
     $("#pickerResults").textContent = "";
     $("#pickerMore").hidden = true;
     $("#pickerInfo").textContent = "";
@@ -582,6 +628,7 @@
     }
     picker.q = $("#pickerSearch").value.trim();
     picker.brand = resolveBrandId($("#pickerBrand").value);
+    picker.family = Number($("#pickerFamily").value) || 0;
     picker.loading = true;
     $("#pickerGo").disabled = true;
     $("#pickerInfo").textContent = "Buscando…";
@@ -590,6 +637,7 @@
     params.set("page", String(picker.page));
     if (picker.q) params.set("q", picker.q);
     if (picker.brand) params.set("brand", String(picker.brand));
+    if (picker.family) params.set("family", String(picker.family));
 
     api("products.php?" + params.toString())
       .then(function (data) {
@@ -825,6 +873,9 @@
       event.preventDefault();
       searchProducts(true);
     }
+  });
+  $("#pickerFamily").addEventListener("change", function () {
+    searchProducts(true);
   });
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !$("#pickerModal").hidden) closePicker();

@@ -172,11 +172,17 @@ Desde ahí puedes:
 
 1. **Crear categorías** (Emblemas, Llaveros, Porta placas, etc.) con nombre en
    español e inglés y un *slug* que se usa en la URL (`galeria.html?cat=llaveros`).
-2. **Agregar imágenes** con el buscador por **nombre o código** del producto
-   (o filtrando por marca). Cada resultado muestra la miniatura real del ERP.
+2. **Agregar imágenes** con el buscador por **nombre o código** del producto y
+   filtros por **marca** y por **familia** (Emblema, Llavero, Portaplaca, Tapete,
+   Pin, etc.). Cada resultado muestra la miniatura real del ERP y la familia se
+   preselecciona según el nombre de la categoría (Llaveros → Llavero).
 3. **Filtrar por marca/agencia** dentro de la categoría y quitar imágenes.
 4. Todo se guarda solo (verás “Guardado ✓”). Los respaldos se acumulan en
    `api/data/backups/` (se conservan los últimos 20).
+
+> **`api/data/gallery.php` es tu catálogo real** (lo genera el panel). No está en
+> GitHub a propósito: si vuelves a subir el proyecto, **no sobrescribas** ese
+> archivo ni la carpeta `api/data/backups/`, o perderás lo que ya organizaste.
 
 Las marcas/agencias **no** se capturan a mano: se toman de `brands` del ERP según
 el producto de cada imagen. Si necesitas agrupar por agencia, basta con que el
@@ -209,6 +215,10 @@ producto tenga esa marca en el ERP.
 
 El panel necesita **PHP**: si abres `admin/index.html` con doble clic (o con Live
 Server de VS Code) el navegador no ejecuta PHP y el login falla.
+
+> En el hosting **no hay que arrancar nada**: Apache y PHP ya están corriendo todo
+> el tiempo, así que `/admin/` y la galería funcionan solos. El servidor manual de
+> abajo es únicamente para tu computadora.
 
 1. Necesitas PHP instalado (`php -v` en una consola debe responder). También sirve
    XAMPP o Laragon.

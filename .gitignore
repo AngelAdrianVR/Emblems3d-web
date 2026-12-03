@@ -7,6 +7,7 @@ Thumbs.db
 # Configuración y datos del panel de administración
 api/.env
 api/.env.production
+api/data/gallery.php
 api/data/backups/
 api/data/error.log
 api/data/*.tmp
