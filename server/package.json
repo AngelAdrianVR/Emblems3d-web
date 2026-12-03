@@ -1,0 +1,13 @@
+{
+  "name": "emblemas3d-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor estático + proxy seguro para el chat con DeepSeek",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 38 350 332" role="img">
+  <defs>
+    <pattern id="hatch" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="#0b3f8f" stroke-width="1" opacity="0.28"/>
+    </pattern>
+    <marker id="tick" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M8 0 0 4l8 4" fill="#5a7392"/>
+    </marker>
+  </defs>
+
+  <g stroke="#16325c" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="112" y="92" width="196" height="196" rx="30"/>
+    <rect x="126" y="106" width="168" height="168" rx="22" stroke-width="1.4" opacity="0.55"/>
+  </g>
+
+  <path d="M182 256 205 146h14l26 110" fill="url(#hatch)" stroke="#16325c" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M193 218h40" stroke="#16325c" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M232 168 200 266l-12 4" fill="none" stroke="#16325c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g stroke="#5a7392" stroke-width="1.3" fill="none">
+    <path d="M112 300v22M308 300v22" stroke-dasharray="3 3"/>
+    <path d="M112 322h196" marker-start="url(#tick)" marker-end="url(#tick)"/>
+    <path d="M330 92h22M330 288h22" stroke-dasharray="3 3"/>
+    <path d="M352 92v196" marker-start="url(#tick)" marker-end="url(#tick)"/>
+  </g>
+  <g fill="#55708f" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="600">
+    <text x="210" y="345" text-anchor="middle">90 mm</text>
+    <text x="368" y="196" text-anchor="middle" transform="rotate(90 368 196)">90 mm</text>
+  </g>
+
+  <g stroke="#9db2c9" stroke-width="1.2">
+    <path d="M56 56h26M56 56v26M364 56h-26M364 56v26M56 364h26M56 364v-26M364 364h-26M364 364v-26"/>
+  </g>
+</svg>

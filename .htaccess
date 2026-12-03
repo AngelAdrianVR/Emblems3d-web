@@ -1,0 +1,39 @@
+# ============================================================
+# Emblemas 3D — configuración para Apache (HostGator / cPanel)
+# ============================================================
+
+# Sin listados de directorio
+Options -Indexes
+
+# Nunca servir archivos que empiezan con punto (.env, .git, .htaccess…)
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+# Nunca servir la carpeta del servidor Node ni node_modules
+RedirectMatch 404 (?i)/(server|node_modules)(/|$)
+
+# Tipos correctos para las fuentes
+AddType font/woff2 .woff2
+AddType font/woff .woff
+AddType application/xml .xml
+AddType text/plain .txt
+
+# Página inicial
+DirectoryIndex index.html index.php
+
+# El API del chat es dinámico: sin caché
+<IfModule mod_headers.c>
+  <FilesMatch "^index\.php$">
+    Header set Cache-Control "no-store"
+  </FilesMatch>
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# El chat: /api/chat debe llegar directo al PHP. Sin esto, Apache redirige
+# /api/chat → /api/chat/ con un 301 y el navegador convierte el POST en GET,
+# por lo que el chat se quedaba en "Modo local".
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^api/chat/?$ api/chat/index.php [L]
+</IfModule>

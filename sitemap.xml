@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://emblemas3d.com/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://emblemas3d.com/images/og-emblemas3d.jpg</image:loc>
+      <image:title>Emblemas 3D — emblemas metálicos, llaveros y porta placas personalizados</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://emblemas3d.com/images/Categorias/emblems.png</image:loc>
+      <image:title>Emblemas metálicos personalizados</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://emblemas3d.com/galeria.html</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
