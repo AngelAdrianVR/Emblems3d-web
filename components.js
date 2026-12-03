@@ -91,16 +91,9 @@
           </span>
         </a>
         <p data-i18n="footer.tagline">Diseñamos, fabricamos y distribuimos identidad corporativa que se puede tocar. Desde 2004.</p>
-        <div class="footer-crest">
-          <span class="footer-crest-media">
-            <img src="images/escudo-sherman.webp" alt="Escudo de Sherman Corporation" data-alt-en="Sherman Corporation crest">
-          </span>
-          <span class="footer-crest-copy">
-            <small data-i18n="footer.crestKicker">Grupo</small>
-            <strong>Sherman Corporation</strong>
-            <span data-i18n="footer.crestNote">Casa matriz de Emblemas 3D</span>
-          </span>
-        </div>
+        <a class="footer-crest" href="admin/index.html" aria-label="Sherman Corporation — acceso al panel de administración" data-i18n-aria="footer.crestAdmin">
+          <img src="images/escudo-sherman.webp" alt="Escudo de Sherman Corporation" data-alt-en="Sherman Corporation crest">
+        </a>
         <div class="socials socials--footer" aria-label="Redes sociales" data-i18n-aria="contact.socials">
           <a href="https://www.instagram.com/emblems3dusa/" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><svg class="icon"><use href="#i-instagram"/></svg></a>
           <a href="https://www.facebook.com/emblems3dusa" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><svg class="icon"><use href="#i-facebook"/></svg></a>
