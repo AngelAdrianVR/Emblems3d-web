@@ -203,6 +203,23 @@ producto tenga esa marca en el ERP.
 | “No se pudo guardar el catálogo” | `api/data/` sin permisos de escritura | Ajusta permisos a 775 |
 | Los cambios no se ven en el sitio | Caché del navegador | Recarga con Ctrl + F5 (el JSON se revalida solo) |
 | La galería muestra las fotos viejas | Catálogo vacío (fallback estático) | Crea al menos una categoría con imágenes |
+| “No se pudo conectar con el servidor PHP” (o `Failed to fetch`) | El sitio se abrió sin PHP: archivo local, Live Server o servidor apagado | Ábrelo con `servidor-local.cmd` (tu PC) o desde el dominio real (hosting) |
+
+### 8.7 Probar el panel en tu PC antes de subirlo
+
+El panel necesita **PHP**: si abres `admin/index.html` con doble clic (o con Live
+Server de VS Code) el navegador no ejecuta PHP y el login falla.
+
+1. Necesitas PHP instalado (`php -v` en una consola debe responder). También sirve
+   XAMPP o Laragon.
+2. Haz **doble clic en `servidor-local.cmd`** (en la raíz del proyecto). Abre una
+   ventana con el servidor y el navegador en `http://127.0.0.1:8099/admin/`.
+3. Entra con **Admin / e3d**.
+4. Para detenerlo, cierra la ventana negra del servidor.
+
+Si `api/.env` apunta a la base local (`e3dusa2.0`, usuario `root`), el panel
+trabaja con tu copia local del ERP; si quieres ver las fotos reales de producción,
+usa las credenciales de producción en `api/.env`.
 
 ## 9. Seguridad
 

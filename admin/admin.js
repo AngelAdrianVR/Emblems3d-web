@@ -89,6 +89,20 @@
 
   /* ---------- API ---------- */
 
+  function networkHint() {
+    if (window.location.protocol === "file:") {
+      return (
+        "Estás abriendo el panel como archivo, sin servidor. Entra a http://127.0.0.1:8099/admin/ " +
+        "con el servidor local encendido (doble clic en servidor-local.cmd) o a https://tudominio.com/admin/ en el hosting."
+      );
+    }
+    return (
+      "No se pudo conectar con el servidor PHP (" + API + "). " +
+      "En tu PC: cierra esta pestaña, abre servidor-local.cmd (doble clic) y entra a http://127.0.0.1:8099/admin/. " +
+      "En el hosting: revisa que la carpeta api/ esté subida y que PHP esté activo."
+    );
+  }
+
   function api(path, options) {
     options = options || {};
     var opts = {
@@ -104,7 +118,11 @@
     }
     if (state.csrf) opts.headers["X-CSRF-Token"] = state.csrf;
 
-    return fetch(API + path, opts).then(function (response) {
+    return fetch(API + path, opts)
+      .catch(function () {
+        throw new Error(networkHint());
+      })
+      .then(function (response) {
       return response.text().then(function (text) {
         var data = null;
         try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
@@ -821,6 +839,10 @@
 
   /* ---------- Arranque ---------- */
 
+  if (window.location.protocol === "file:") {
+    showLogin(networkHint());
+  }
+
   fetch(API + "session.php", { credentials: "same-origin", headers: { Accept: "application/json" } })
     .then(function (response) { return response.json(); })
     .then(function (session) {
@@ -831,6 +853,6 @@
       showLogin();
     })
     .catch(function () {
-      showLogin("No se pudo conectar con el servidor.");
+      showLogin(networkHint());
     });
 })();
