@@ -1697,6 +1697,14 @@
     }
   });
 
+  const slugifyText = (value) =>
+    String(value || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+
   /* Permite abrir la galería con filtros ya aplicados: galeria.html?cat=llaveros&brand=bmw */
   function applyUrlFilters() {
     if (!window.URLSearchParams) return;
@@ -1704,14 +1712,20 @@
     const requested = (params.get("cat") || "").trim().toLowerCase();
     const requestedBrand = (params.get("brand") || "").trim().toLowerCase();
 
-    if (requested && galleryCategories().some((category) => category.id === requested)) {
-      activeFilter = requested;
+    if (requested) {
+      const bySlug = galleryCategories().find((category) => category.id === requested);
+      const byName = bySlug
+        ? null
+        : galleryCategories().find(
+            (category) =>
+              slugifyText(category.label.es) === requested || slugifyText(category.label.en) === requested
+          );
+      if (bySlug) activeFilter = bySlug.id;
+      else if (byName) activeFilter = byName.id;
     }
     if (requestedBrand) {
       const match = availableBrands(activeFilter).find(
-        (brand) =>
-          brand.value.toLowerCase() === requestedBrand ||
-          brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") === requestedBrand
+        (brand) => brand.value.toLowerCase() === requestedBrand || slugifyText(brand.name) === requestedBrand
       );
       if (match) activeBrand = match.value;
     }
