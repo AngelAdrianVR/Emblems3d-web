@@ -475,7 +475,7 @@ h1, h2, h3, h4, p {
 
 .nav {
   position: relative;
-  width: min(1240px, calc(100% - 32px));
+  width: min(1280px, calc(100% - 24px));
   margin-inline: auto;
   display: flex;
   align-items: center;
@@ -689,8 +689,30 @@ h1, h2, h3, h4, p {
   transform: none;
 }
 
+/* Ajuste fino para que la barra completa quepa sin apretar el botón Cotizar */
+@media (min-width: 1061px) and (max-width: 1180px) {
+  .nav {
+    gap: 8px;
+    padding-right: 10px;
+  }
+
+  .nav-menu {
+    gap: 10px;
+  }
+
+  .nav-link {
+    padding: 0.55rem 0.6rem;
+    font-size: 0.83rem;
+  }
+
+  .nav-cta {
+    padding: 0.58rem 0.5rem 0.58rem 0.9rem;
+    font-size: 0.8rem;
+  }
+}
+
 /* Compact "dynamic island" nav */
-@media (min-width: 961px) {
+@media (min-width: 1061px) {
   .site-header .brand {
     position: relative;
     width: 198px;
@@ -5562,7 +5584,7 @@ h1, h2, h3, h4, p {
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1060px) {
   .nav {
     padding: 9px 10px 9px 16px;
   }
@@ -5863,7 +5885,7 @@ h1, h2, h3, h4, p {
 }
 
 /* Móvil: isologo en lugar del logotipo completo */
-@media (max-width: 960px) {
+@media (max-width: 1060px) {
   .site-header .brand {
     width: 38px;
     height: 38px;

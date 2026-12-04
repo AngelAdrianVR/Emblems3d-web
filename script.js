@@ -6,7 +6,7 @@
   const $$ = (selector, context = document) => Array.from(context.querySelectorAll(selector));
   const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   const prefersReduced = motionQuery.matches;
-  const desktopQuery = window.matchMedia("(min-width: 961px)");
+  const desktopQuery = window.matchMedia("(min-width: 1061px)");
   const canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
   /* ---------- Diccionario de textos (ES / EN) ---------- */
@@ -1945,21 +1945,50 @@
 
     if (!remoteCategories.length) return false;
 
-    /* Galería: primero lo administrado en el panel y después las carpetas estáticas */
+    /* Galería: primero lo administrado en el panel y después las carpetas estáticas.
+       Las categorías estáticas se fusionan con la del panel si el nombre coincide
+       (así "Mantas de develación" no aparece dos veces). */
     const galleryData = {};
     const galleryCats = remoteCategories.map((category) => {
       galleryData[category.id] = remoteData[category.id].slice();
       return category;
     });
 
+    const staticKey = (value) =>
+      String(value || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+
+    const categoryIndex = new Map();
+    galleryCats.forEach((category) => {
+      categoryIndex.set(category.id, category.id);
+      [staticKey(category.label.es), staticKey(category.label.en)].forEach((key) => {
+        if (key) categoryIndex.set(key, category.id);
+      });
+    });
+
     STATIC_CATEGORIES.forEach((category) => {
       const entries = STATIC_DATA[category.id] || [];
       if (!entries.length) return;
-      if (!galleryData[category.id]) {
-        galleryData[category.id] = [];
-        galleryCats.push(category);
+
+      const nameKey = staticKey(category.label.es);
+      const nameKeyEn = staticKey(category.label.en);
+      const target = galleryData[category.id]
+        ? category.id
+        : categoryIndex.get(nameKey) || categoryIndex.get(nameKeyEn) || null;
+
+      if (target) {
+        galleryData[target] = galleryData[target].concat(entries);
+        return;
       }
-      galleryData[category.id] = galleryData[category.id].concat(entries);
+
+      galleryData[category.id] = entries.slice();
+      galleryCats.push(category);
+      categoryIndex.set(category.id, category.id);
+      if (nameKey) categoryIndex.set(nameKey, category.id);
     });
 
     GALLERY_DATA = galleryData;
