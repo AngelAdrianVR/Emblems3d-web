@@ -1,0 +1,20 @@
+# Videos subidos desde el panel de administración
+Options -Indexes
+
+# Nunca ejecutar scripts dentro de esta carpeta (solo se sirven videos)
+<FilesMatch "\.(php|phtml|phar|pl|py|cgi|sh|asp|aspx|js|html?)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.(mp4|webm|ogv|mov|m4v)$">
+    Header set Cache-Control "public, max-age=2592000"
+    Header set X-Content-Type-Options "nosniff"
+  </FilesMatch>
+</IfModule>

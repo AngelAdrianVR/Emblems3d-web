@@ -6,7 +6,7 @@
   <title>Panel de administración · Emblemas 3D</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" type="image/png" href="../images/isoLogoEmblems.png">
-  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="admin.css?v=20261204-2">
 </head>
 <body>
 
@@ -63,6 +63,7 @@
           <h2>Empieza creando una categoría</h2>
           <p>Las categorías que crees aquí aparecen en el carrusel del inicio y en los filtros de la galería.</p>
           <button class="btn btn-primary" id="emptyNewBtn" type="button">Crear categoría</button>
+          <button class="btn btn-ghost" id="emptyRetryBtn" type="button" hidden>Reintentar</button>
         </div>
 
         <section class="editor" id="categoryEditor" hidden>
@@ -87,9 +88,18 @@
             </div>
           </header>
 
-          <div class="brand-bar" id="brandBar"></div>
-
           <div class="toolbar">
+            <div class="brand-select" id="brandFilter">
+              <button class="brand-select-btn" id="brandFilterBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="brandFilterMenu">
+                <svg class="brand-select-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7v5c0 5 3.8 8.4 9 9 5.2-.6 9-4 9-9V7l-9-4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                <span id="brandFilterLabel">Todas las marcas</span>
+                <svg class="brand-select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="brand-select-menu" id="brandFilterMenu" role="listbox" aria-label="Filtrar imágenes por marca" hidden>
+                <div class="brand-select-list" id="brandFilterList"></div>
+              </div>
+            </div>
+
             <input class="search" id="itemSearch" type="search" placeholder="Buscar en esta categoría por nombre, código o marca…">
             <button class="btn btn-primary" id="addImagesBtn" type="button">+ Agregar imágenes</button>
           </div>
@@ -100,6 +110,23 @@
             <p>Aún no hay imágenes en esta categoría.</p>
             <button class="btn btn-primary" id="emptyAddBtn" type="button">Agregar imágenes de productos</button>
           </div>
+
+          <section class="videos-panel" aria-labelledby="videosTitle">
+            <header class="videos-head">
+              <div class="videos-copy">
+                <h3 id="videosTitle">Videos de esta categoría</h3>
+                <p>Se muestran en la pestaña <strong>Videos</strong> de la galería, sin filtro de marca, y se guardan en la carpeta <code>/videos</code> del sitio.</p>
+                <p class="videos-hint" id="videoHint"></p>
+              </div>
+              <div class="videos-actions">
+                <span class="videos-state" id="videoState"></span>
+                <button class="btn btn-primary" id="uploadVideoBtn" type="button">+ Subir videos</button>
+                <input id="videoInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/ogg,video/x-m4v" multiple hidden>
+              </div>
+            </header>
+            <div class="videos-grid" id="videosGrid"></div>
+            <p class="videos-empty" id="videosEmpty" hidden>Aún no hay videos en esta categoría.</p>
+          </section>
         </section>
       </main>
     </div>
@@ -137,6 +164,6 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <script src="admin.js"></script>
+  <script src="admin.js?v=20261204-2"></script>
 </body>
 </html>

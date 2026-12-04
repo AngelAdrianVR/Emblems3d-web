@@ -35,6 +35,14 @@ DirectoryIndex index.html index.php
   Header set X-Content-Type-Options "nosniff"
 </IfModule>
 
+# Videos del panel: caché larga (los archivos subidos no cambian de nombre)
+<IfModule mod_headers.c>
+  <FilesMatch "\.(mp4|webm|ogv|mov|m4v)$">
+    Header set Cache-Control "public, max-age=2592000"
+    Header set Accept-Ranges "bytes"
+  </FilesMatch>
+</IfModule>
+
 # El chat: /api/chat debe llegar directo al PHP. Sin esto, Apache redirige
 # /api/chat → /api/chat/ con un 301 y el navegador convierte el POST en GET,
 # por lo que el chat se quedaba en "Modo local".

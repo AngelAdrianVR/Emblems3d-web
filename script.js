@@ -163,11 +163,11 @@
       "made.acuraColor": "Azul profundo",
       "made.acuraFinish": "Cromo pulido",
       "made.acuraMaterial": "ABS inyectado",
-      "made.tersaName": "Emblema Tersa",
-      "made.tersaNote": "Automotriz · placa serigrafiada",
-      "made.tersaColor": "Negro brillante",
-      "made.tersaFinish": "Serigrafía blanca",
-      "made.tersaMaterial": "ABS inyectado",
+      "made.av360Name": "Emblema 360",
+      "made.av360Note": "Automotriz · óvalo cromado",
+      "made.av360Color": "Negro brillante",
+      "made.av360Finish": "Serigrafía blanca",
+      "made.av360Material": "ABS inyectado",
       "made.note": "Cada proyecto se aprueba con un boceto técnico: medidas, colores, acabado y material antes de producir.",
       "clients.eyebrow": "04 — Clientes",
       "clients.title": 'Marcas que ya llevan <em class="serif">nuestro sello.</em>',
@@ -491,11 +491,11 @@
       "made.acuraColor": "Deep blue",
       "made.acuraFinish": "Polished chrome",
       "made.acuraMaterial": "Injected ABS",
-      "made.tersaName": "Tersa emblem",
-      "made.tersaNote": "Automotive · screen-printed plate",
-      "made.tersaColor": "Gloss black",
-      "made.tersaFinish": "White screen print",
-      "made.tersaMaterial": "Injected ABS",
+      "made.av360Name": "360 emblem",
+      "made.av360Note": "Automotive · chrome oval",
+      "made.av360Color": "Gloss black",
+      "made.av360Finish": "White screen print",
+      "made.av360Material": "Injected ABS",
       "made.note": "Every project is approved with a technical sketch: size, colors, finish and material before production.",
       "clients.eyebrow": "04 — Clients",
       "clients.title": 'Brands that already carry <em class="serif">our seal.</em>',
@@ -1448,51 +1448,53 @@
   let activeMedia = "photo";
   let pendingEntries = [];
   let moreTile = null;
-  let videoTile = null;
 
-  const videoCaption = () =>
-    String(GALLERY_VIDEO.file || "").trim() ? pick(GALLERY_VIDEO.label) : t("gallery.videoSoon");
+  const categoryVideos = (category) => (category && Array.isArray(category.videos) ? category.videos : []);
 
-  /* Primera tarjeta: video destacado (o aviso de "próximamente" si aún no hay archivo) */
-  function buildVideoTile(category) {
-    const file = String(GALLERY_VIDEO.file || "").trim();
-    const poster = String(GALLERY_VIDEO.poster || "").trim();
-    const caption = videoCaption();
+  /* Tarjeta de video: los subidos desde el panel o el video de config/gallery.js */
+  function buildVideoTile(category, video) {
+    const file = String(video && video.file ? video.file : "").trim();
+    const poster = String((video && video.poster) || "").trim();
+    const caption = pick(category.label);
 
-    const tile = document.createElement(file ? "button" : "div");
-    tile.className = "gallery-item gallery-item--video" + (file ? "" : " is-soon");
-    if (file) tile.type = "button";
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "gallery-item gallery-item--video";
     tile.dataset.cat = category.id;
     tile.dataset.label = category.label.es;
     tile.dataset.labelEn = category.label.en;
     tile.dataset.caption = caption;
-    tile.dataset.captionEn = caption;
-    if (file) {
-      tile.dataset.video = file;
-      tile.setAttribute("aria-label", t("gallery.videoAria") + " · " + caption);
-    }
+    tile.dataset.captionEn = category.label.en || caption;
+    tile.dataset.video = file;
+    tile.setAttribute("aria-label", t("gallery.videoAria") + " · " + caption);
 
     tile.innerHTML =
       '<span class="gallery-video-media">' +
-      (poster ? '<img loading="lazy" decoding="async" alt="">' : "") +
+      (poster
+        ? '<img loading="lazy" decoding="async" alt="">'
+        : '<video muted playsinline preload="metadata" aria-hidden="true"></video>') +
       '<span class="gallery-play"><svg class="icon"><use href="#i-play"/></svg></span>' +
       "</span>" +
       '<span class="gallery-cap"></span>';
 
     const cover = $("img", tile);
     if (cover) cover.src = poster;
+    const frame = $("video", tile);
+    if (frame && file) frame.src = file + "#t=0.1";
     $(".gallery-cap", tile).textContent = caption;
 
-    if (file) tile.addEventListener("click", () => openLightbox(tile));
+    tile.addEventListener("click", () => openLightbox(tile));
     return tile;
   }
 
   const entryMissing = (entry) => Boolean(entry && entry.file) && missingImages.has(imageSrc(entry, "full"));
 
-  const galleryCategories = () =>
-    GALLERY_CATEGORIES.filter((category) =>
-      (GALLERY_DATA[category.id] || []).some((entry) => !entryMissing(entry))
-    );
+  const hasPhotos = (category) => (GALLERY_DATA[category.id] || []).some((entry) => !entryMissing(entry));
+  const hasVideos = (category) => categoryVideos(category).length > 0;
+
+  /* Las pestañas de categoría cambian según se vean fotos o videos */
+  const galleryCategories = (media = activeMedia) =>
+    GALLERY_CATEGORIES.filter((category) => (media === "video" ? hasVideos(category) : hasPhotos(category)));
 
   const brandValueOf = (entry) =>
     entry && entry.brandId !== undefined && entry.brandId !== null && entry.brandId !== ""
@@ -1501,10 +1503,10 @@
         ? "n:" + String(entry.brand)
         : "";
 
-  /* Marcas disponibles dentro de la categoría activa */
+  /* Marcas disponibles dentro de la categoría activa (solo fotos) */
   function availableBrands(categoryId) {
     const map = new Map();
-    galleryCategories().forEach((category) => {
+    galleryCategories("photo").forEach((category) => {
       if (categoryId !== "all" && category.id !== categoryId) return;
       (GALLERY_DATA[category.id] || []).forEach((entry) => {
         const value = brandValueOf(entry);
@@ -1575,6 +1577,14 @@
   /* Las marcas se muestran dentro de un desplegable para no llenar la vista */
   function renderBrandFilters() {
     if (!brandFilterEl || !brandListEl) return;
+    if (activeMedia === "video") {
+      brandListEl.textContent = "";
+      brandItems = [];
+      activeBrand = "all";
+      brandFilterEl.hidden = true;
+      setBrandMenu(false);
+      return;
+    }
     const brands = availableBrands(activeFilter);
     if (activeBrand !== "all" && !brands.some((brand) => brand.value === activeBrand)) {
       activeBrand = "all";
@@ -1643,7 +1653,7 @@
   function collectEntries() {
     if (activeMedia === "video") return [];
     const list = [];
-    galleryCategories().forEach((category) => {
+    galleryCategories("photo").forEach((category) => {
       if (activeFilter !== "all" && category.id !== activeFilter) return;
       (GALLERY_DATA[category.id] || []).forEach((entry) => {
         if (activeBrand !== "all" && brandValueOf(entry) !== activeBrand) return;
@@ -1740,32 +1750,51 @@
     galleryGrid.textContent = "";
     if (moreWrapEl) moreWrapEl.textContent = "";
     galleryItems = [];
-    videoTile = null;
     moreTile = null;
 
-    const entries = collectEntries();
-    let videoCategory = null;
-    if (activeMedia !== "photo" && activeBrand === "all") {
-      videoCategory =
-        activeFilter !== "all"
-          ? galleryCategories().find((category) => category.id === activeFilter)
-          : galleryCategories()[0] || null;
+    if (activeMedia === "video") {
+      pendingEntries = [];
+      const categories = galleryCategories("video");
+      if (categories.length && !categories.some((category) => category.id === activeFilter)) {
+        activeFilter = categories[0].id;
+      }
+      const category = categories.find((item) => item.id === activeFilter) || categories[0] || null;
+      const videos = category ? categoryVideos(category) : [];
+
+      if (videos.length) {
+        videos.forEach((video) => {
+          const tile = buildVideoTile(category, video);
+          galleryGrid.appendChild(tile);
+          galleryItems.push(tile);
+        });
+      } else if (category && String(GALLERY_VIDEO.file || "").trim() && category === categories[0]) {
+        /* Compatibilidad: video destacado definido a mano en config/gallery.js */
+        const legacy = buildVideoTile(category, {
+          file: GALLERY_VIDEO.file,
+          poster: GALLERY_VIDEO.poster
+        });
+        galleryGrid.appendChild(legacy);
+        galleryItems.push(legacy);
+      }
+
+      if (!galleryItems.length) {
+        const empty = document.createElement("p");
+        empty.className = "gallery-empty";
+        empty.textContent = t("gallery.noVideos");
+        galleryGrid.appendChild(empty);
+      }
+      galleryGrid.classList.add("is-inview");
+      return;
     }
 
-    if (videoCategory) {
-      videoTile = buildVideoTile(videoCategory);
-      galleryGrid.appendChild(videoTile);
-      if (String(GALLERY_VIDEO.file || "").trim()) galleryItems.push(videoTile);
-    }
+    const entries = collectEntries();
 
     if (!entries.length) {
       pendingEntries = [];
-      if (!videoTile) {
-        const empty = document.createElement("p");
-        empty.className = "gallery-empty";
-        empty.textContent = t(activeMedia === "video" ? "gallery.noVideos" : "gallery.empty");
-        galleryGrid.appendChild(empty);
-      }
+      const empty = document.createElement("p");
+      empty.className = "gallery-empty";
+      empty.textContent = t("gallery.empty");
+      galleryGrid.appendChild(empty);
       galleryGrid.classList.add("is-inview");
       return;
     }
@@ -1796,6 +1825,8 @@
   function setMedia(media) {
     activeMedia = media || "all";
     renderMediaFilter();
+    renderCategoryFilters();
+    renderBrandFilters();
     buildGallery();
   }
 
@@ -1830,15 +1861,12 @@
 
   langHooks.push(() => {
     if (!galleryGrid) return;
-    const tile = $(".gallery-item--video", galleryGrid);
-    if (tile) {
-      const caption = videoCaption();
+    $$(".gallery-item--video", galleryGrid).forEach((tile) => {
+      const caption = lang === "en" ? tile.dataset.labelEn || tile.dataset.label : tile.dataset.label;
       const cap = $(".gallery-cap", tile);
-      if (cap) cap.textContent = caption;
-      tile.dataset.caption = caption;
-      tile.dataset.captionEn = caption;
+      if (cap) cap.textContent = caption || "";
       if (tile.dataset.video) tile.setAttribute("aria-label", t("gallery.videoAria") + " · " + caption);
-    }
+    });
     if (moreTile) updateMoreTile();
     if (galleryFiltersEl) {
       renderCategoryFilters();
@@ -1863,10 +1891,10 @@
     const requestedBrand = (params.get("brand") || "").trim().toLowerCase();
 
     if (requested) {
-      const bySlug = galleryCategories().find((category) => category.id === requested);
+      const bySlug = GALLERY_CATEGORIES.find((category) => category.id === requested);
       const byName = bySlug
         ? null
-        : galleryCategories().find(
+        : GALLERY_CATEGORIES.find(
             (category) =>
               slugifyText(category.label.es) === requested || slugifyText(category.label.en) === requested
           );
@@ -1938,9 +1966,19 @@
           };
         });
 
-      if (!entries.length) return;
+      const videos = (category.videos || [])
+        .filter((video) => video && video.file)
+        .map((video) => ({
+          id: video.id || video.file,
+          file: String(video.file).replace(/^\/+/, ""),
+          poster: video.poster || "",
+          mime: video.mime || "video/mp4",
+          size: Number(video.size) || 0
+        }));
+
+      if (!entries.length && !videos.length) return;
       remoteData[slug] = entries;
-      remoteCategories.push({ id: slug, label: { es: nameEs, en: nameEn } });
+      remoteCategories.push({ id: slug, label: { es: nameEs, en: nameEn }, videos: videos });
     });
 
     if (!remoteCategories.length) return false;

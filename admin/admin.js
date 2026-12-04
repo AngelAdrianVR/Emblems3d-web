@@ -24,7 +24,7 @@
     selectedId: null,
     brandFilter: "all",
     itemSearch: "",
-    meta: { brands: [] },
+    meta: { brands: [], families: [], maxVideoMb: 0 },
     diagnostics: null,
     saving: false,
     saveTimer: null,
@@ -119,7 +119,9 @@
       method: options.method || "GET",
       headers: Object.assign({ Accept: "application/json" }, options.headers || {})
     };
-    if (options.body && typeof options.body !== "string") {
+    if (typeof FormData !== "undefined" && options.body instanceof FormData) {
+      opts.body = options.body;
+    } else if (options.body && typeof options.body !== "string") {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(options.body);
     } else if (options.body) {
@@ -177,6 +179,8 @@
     return api("meta.php")
       .then(function (meta) {
         state.meta = meta;
+        state.meta.maxVideoMb = Number(meta.maxVideoMb) || 0;
+        renderVideoHint();
         var list = $("#brandOptions");
         list.textContent = "";
         (meta.brands || []).forEach(function (brand) {
@@ -201,7 +205,8 @@
         }
       })
       .catch(function () {
-        state.meta = { brands: [], families: [] };
+        state.meta = { brands: [], families: [], maxVideoMb: 0 };
+        renderVideoHint();
       });
   }
 
@@ -213,7 +218,8 @@
           slug: cat.slug,
           name: { es: cat.name.es || "", en: cat.name.en || "" },
           items: cat.items.slice(),
-          brands: cat.brands || []
+          brands: cat.brands || [],
+          videos: (cat.videos || []).slice()
         };
       });
       state.diagnostics = data.diagnostics || null;
@@ -224,16 +230,72 @@
       renderCatList();
       renderEditor();
       renderSideNote();
+      if (!state.categories.length && !data.updatedAt) {
+        showCatalogHint();
+      }
     });
   }
 
   function startApp() {
     showApp();
     setSaveState("");
+    resetEmptyState();
     return loadMeta().then(loadData).catch(function (error) {
       toast(error.message, true);
+      showLoadError(error.message);
       renderSideNote();
     });
+  }
+
+  function resetEmptyState() {
+    var empty = $("#emptyState");
+    if (!empty) return;
+    var heading = $("h2", empty);
+    if (heading) heading.textContent = "Empieza creando una categoría";
+    var copy = $("p", empty);
+    if (copy) copy.textContent = "Las categorías que crees aquí aparecen en el carrusel del inicio y en los filtros de la galería.";
+    var create = $("#emptyNewBtn");
+    if (create) create.hidden = false;
+    var retry = $("#emptyRetryBtn");
+    if (retry) retry.hidden = true;
+  }
+
+  /* Si el API falla (base de datos, permisos, .env) el mensaje se queda a la vista */
+  function showLoadError(message) {
+    var empty = $("#emptyState");
+    if (!empty) {
+      toast(message, true);
+      return;
+    }
+    $("#categoryEditor").hidden = true;
+    empty.hidden = false;
+    var heading = $("h2", empty);
+    if (heading) heading.textContent = "No se pudo cargar el catálogo";
+    var copy = $("p", empty);
+    if (copy) copy.textContent = message;
+    var create = $("#emptyNewBtn");
+    if (create) create.hidden = true;
+    var retry = $("#emptyRetryBtn");
+    if (retry) retry.hidden = false;
+  }
+
+  /* El servidor respondió bien pero no hay catálogo guardado (api/data/gallery.php) */
+  function showCatalogHint() {
+    var empty = $("#emptyState");
+    if (!empty) return;
+    empty.hidden = false;
+    var heading = $("h2", empty);
+    if (heading) heading.textContent = "No hay un catálogo guardado en el servidor";
+    var copy = $("p", empty);
+    if (copy) {
+      copy.textContent =
+        "Si ya tenías categorías, restaura api/data/gallery.php o un respaldo de api/data/backups/. " +
+        "También puedes empezar de nuevo creando una categoría.";
+    }
+    var create = $("#emptyNewBtn");
+    if (create) create.hidden = false;
+    var retry = $("#emptyRetryBtn");
+    if (retry) retry.hidden = true;
   }
 
   /* ---------- Lista de categorías ---------- */
@@ -266,6 +328,8 @@
     state.slugLocked = false;
     var search = $("#itemSearch");
     if (search) search.value = "";
+    setBrandMenu(false);
+    setVideoState("");
     renderCatList();
     renderEditor();
   }
@@ -285,6 +349,8 @@
     state.nameEnLocked = Boolean(cat.name.en) && cat.name.en !== cat.name.es;
 
     renderBrands();
+    renderVideoHint();
+    renderVideos();
     renderItems();
   }
 
@@ -308,46 +374,82 @@
     });
   }
 
+  function setBrandMenu(open) {
+    var menu = $("#brandFilterMenu");
+    var btn = $("#brandFilterBtn");
+    var wrap = $("#brandFilter");
+    if (!menu || !btn || !wrap) return;
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    wrap.classList.toggle("is-open", open);
+  }
+
+  function updateBrandLabel(total) {
+    var label = $("#brandFilterLabel");
+    if (!label) return;
+    var active = null;
+    if (state.brandFilter !== "all") {
+      brandsOf(currentCategory()).forEach(function (brand) {
+        if (brand.key === state.brandFilter) active = brand;
+      });
+    }
+    label.textContent = active ? active.name + " (" + active.count + ")" : "Todas las marcas (" + total + ")";
+  }
+
+  function brandOption(label, count, key) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "brand-option" + (state.brandFilter === key ? " is-active" : "");
+    button.dataset.brand = key;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(state.brandFilter === key));
+
+    var name = document.createElement("span");
+    name.className = "brand-option-name";
+    name.textContent = label;
+    var badge = document.createElement("small");
+    badge.textContent = String(count);
+    button.appendChild(name);
+    button.appendChild(badge);
+
+    button.addEventListener("click", function () {
+      state.brandFilter = key;
+      setBrandMenu(false);
+      renderBrands();
+      renderItems();
+    });
+    return button;
+  }
+
   function renderBrands() {
     var cat = currentCategory();
-    var bar = $("#brandBar");
-    bar.textContent = "";
-    if (!cat) return;
+    var wrap = $("#brandFilter");
+    var list = $("#brandFilterList");
+    if (!wrap || !list) return;
+
+    list.textContent = "";
+    if (!cat) {
+      wrap.hidden = true;
+      setBrandMenu(false);
+      return;
+    }
 
     var brands = brandsOf(cat);
     if (cat.items.length > 1 && state.brandFilter !== "all" && !brands.some(function (b) { return b.key === state.brandFilter; })) {
       state.brandFilter = "all";
     }
+    if (!brands.length) {
+      wrap.hidden = true;
+      setBrandMenu(false);
+      return;
+    }
 
-    var all = document.createElement("button");
-    all.type = "button";
-    all.className = "brand-chip" + (state.brandFilter === "all" ? " is-active" : "");
-    all.appendChild(document.createTextNode("Todas "));
-    var allCount = document.createElement("small");
-    allCount.textContent = String(cat.items.length);
-    all.appendChild(allCount);
-    all.addEventListener("click", function () {
-      state.brandFilter = "all";
-      renderBrands();
-      renderItems();
-    });
-    bar.appendChild(all);
-
+    wrap.hidden = false;
+    list.appendChild(brandOption("Todas las marcas", cat.items.length, "all"));
     brands.forEach(function (brand) {
-      var chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "brand-chip" + (state.brandFilter === brand.key ? " is-active" : "");
-      chip.appendChild(document.createTextNode(brand.name + " "));
-      var count = document.createElement("small");
-      count.textContent = String(brand.count);
-      chip.appendChild(count);
-      chip.addEventListener("click", function () {
-        state.brandFilter = brand.key;
-        renderBrands();
-        renderItems();
-      });
-      bar.appendChild(chip);
+      list.appendChild(brandOption(brand.name, brand.count, brand.key));
     });
+    updateBrandLabel(cat.items.length);
   }
 
   function renderItems() {
@@ -426,6 +528,7 @@
       brand.title = "Ver solo esta marca";
       brand.addEventListener("click", function () {
         state.brandFilter = item.brandId === null || item.brandId === undefined ? "0" : String(item.brandId);
+        setBrandMenu(false);
         renderBrands();
         renderItems();
       });
@@ -437,6 +540,180 @@
     return card;
   }
 
+  /* ---------- Videos de la categoría ---------- */
+
+  function renderVideoHint() {
+    var hint = $("#videoHint");
+    if (!hint) return;
+    var max = Number(state.meta.maxVideoMb) || 0;
+    hint.textContent = (max ? "Máximo " + max + " MB por video · " : "") + "MP4, WebM, MOV, OGV o M4V.";
+  }
+
+  function setVideoState(text, kind) {
+    var el = $("#videoState");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "videos-state" + (kind ? " is-" + kind : "");
+  }
+
+  function videoFileName(path) {
+    var parts = String(path || "").split("/");
+    return parts[parts.length - 1] || "video";
+  }
+
+  function formatSize(bytes) {
+    var size = Number(bytes) || 0;
+    if (size >= 1024 * 1024) {
+      return (size / (1024 * 1024)).toFixed(size >= 10 * 1024 * 1024 ? 0 : 1) + " MB";
+    }
+    if (size >= 1024) return Math.round(size / 1024) + " KB";
+    return size + " B";
+  }
+
+  function renderVideos() {
+    var cat = currentCategory();
+    var grid = $("#videosGrid");
+    var empty = $("#videosEmpty");
+    if (!grid || !empty) return;
+
+    grid.textContent = "";
+    if (!cat) return;
+    var videos = cat.videos || [];
+    empty.hidden = videos.length > 0;
+
+    var fragment = document.createDocumentFragment();
+    videos.forEach(function (video) {
+      var card = document.createElement("article");
+      card.className = "video-card";
+
+      var link = document.createElement("a");
+      link.className = "video-thumb";
+      link.href = "../" + video.file;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.title = "Abrir video en una pestaña nueva";
+
+      var preview = document.createElement("video");
+      preview.src = "../" + video.file + "#t=0.1";
+      preview.preload = "metadata";
+      preview.muted = true;
+      preview.playsInline = true;
+      preview.setAttribute("aria-hidden", "true");
+      link.appendChild(preview);
+
+      var play = document.createElement("span");
+      play.className = "video-play";
+      play.setAttribute("aria-hidden", "true");
+      play.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/></svg>';
+      link.appendChild(play);
+
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "video-remove";
+      remove.textContent = "×";
+      remove.title = "Eliminar video";
+      remove.setAttribute("aria-label", "Eliminar el video " + videoFileName(video.file));
+      remove.addEventListener("click", function () { removeVideo(video); });
+
+      var copy = document.createElement("div");
+      copy.className = "video-copy";
+      var name = document.createElement("strong");
+      name.textContent = videoFileName(video.file);
+      var size = document.createElement("span");
+      size.textContent = formatSize(video.size);
+      copy.appendChild(name);
+      copy.appendChild(size);
+
+      card.appendChild(link);
+      card.appendChild(remove);
+      card.appendChild(copy);
+      fragment.appendChild(card);
+    });
+    grid.appendChild(fragment);
+  }
+
+  function uploadVideos(files) {
+    var cat = currentCategory();
+    if (!cat) return;
+
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+
+    var maxMb = Number(state.meta.maxVideoMb) || 0;
+    var maxBytes = maxMb * 1024 * 1024;
+    var accepted = list.filter(function (file) {
+      if (maxBytes && file.size > maxBytes) {
+        toast('"' + file.name + '" pesa más de ' + maxMb + ' MB.', true);
+        return false;
+      }
+      if (file.type && file.type.indexOf("video/") !== 0) {
+        toast('"' + file.name + '" no es un video.', true);
+        return false;
+      }
+      return true;
+    });
+    if (!accepted.length) return;
+
+    var index = 0;
+    var uploaded = 0;
+    setVideoState("Subiendo 0 de " + accepted.length + "…", "saving");
+
+    var next = function () {
+      if (index >= accepted.length) {
+        setVideoState("");
+        if (uploaded) {
+          renderVideos();
+          renderSideNote();
+          saveNow();
+          toast(uploaded === 1 ? "Video subido" : uploaded + " videos subidos");
+        }
+        return;
+      }
+
+      var file = accepted[index++];
+      var form = new FormData();
+      form.append("category", cat.slug);
+      form.append("video", file);
+      setVideoState("Subiendo " + index + " de " + accepted.length + "…", "saving");
+
+      api("upload-video.php", { method: "POST", body: form })
+        .then(function (data) {
+          if (data && data.video) {
+            cat.videos = cat.videos || [];
+            cat.videos.push(data.video);
+            uploaded++;
+            renderVideos();
+          }
+        })
+        .catch(function (error) {
+          toast(error.message, true);
+        })
+        .then(next);
+    };
+    next();
+  }
+
+  function removeVideo(video) {
+    var cat = currentCategory();
+    if (!cat) return;
+    if (!window.confirm("¿Eliminar este video? También se borrará del servidor.")) return;
+
+    setVideoState("Eliminando…", "saving");
+    api("delete-video.php", { method: "POST", body: { file: video.file } })
+      .then(function () {
+        cat.videos = (cat.videos || []).filter(function (entry) { return entry.file !== video.file; });
+        renderVideos();
+        renderSideNote();
+        saveNow();
+        setVideoState("");
+        toast("Video eliminado");
+      })
+      .catch(function (error) {
+        setVideoState("");
+        toast(error.message, true);
+      });
+  }
+
   /* ---------- Acciones de la categoría ---------- */
 
   function addCategory() {
@@ -445,12 +722,15 @@
       slug: uniqueSlug("nueva-categoria"),
       name: { es: "Nueva categoría", en: "Nueva categoría" },
       items: [],
-      brands: []
+      brands: [],
+      videos: []
     };
     state.categories.push(cat);
     state.selectedId = cat.id;
     state.brandFilter = "all";
     state.itemSearch = "";
+    setBrandMenu(false);
+    setVideoState("");
     renderCatList();
     renderEditor();
     renderSideNote();
@@ -476,16 +756,26 @@
     var cat = currentCategory();
     if (!cat) return;
     var label = cat.name.es || cat.slug;
-    if (!window.confirm('¿Eliminar la categoría "' + label + '"? Las imágenes seguirán disponibles en el ERP.')) return;
+    if (!window.confirm('¿Eliminar la categoría "' + label + '"? Se borrarán también sus videos. Las imágenes seguirán disponibles en el ERP.')) return;
 
-    state.categories = state.categories.filter(function (entry) { return entry.id !== cat.id; });
-    state.selectedId = state.categories.length ? state.categories[0].id : null;
-    state.brandFilter = "all";
-    renderCatList();
-    renderEditor();
-    renderSideNote();
-    scheduleSave();
-    toast("Categoría eliminada");
+    var videos = cat.videos || [];
+    var cleanup = videos.length
+      ? Promise.all(videos.map(function (video) {
+          return api("delete-video.php", { method: "POST", body: { file: video.file } }).catch(function () {});
+        }))
+      : Promise.resolve();
+
+    cleanup.then(function () {
+      state.categories = state.categories.filter(function (entry) { return entry.id !== cat.id; });
+      state.selectedId = state.categories.length ? state.categories[0].id : null;
+      state.brandFilter = "all";
+      setBrandMenu(false);
+      renderCatList();
+      renderEditor();
+      renderSideNote();
+      scheduleSave();
+      toast("Categoría eliminada");
+    });
   }
 
   /* ---------- Guardado ---------- */
@@ -513,6 +803,9 @@
           name: { es: cat.name.es || "", en: cat.name.en || "" },
           items: cat.items.map(function (item) {
             return { id: item.id, mediaId: item.mediaId, productId: item.productId };
+          }),
+          videos: (cat.videos || []).map(function (video) {
+            return { id: video.id, file: video.file, mime: video.mime, size: video.size, addedAt: video.addedAt };
           })
         };
       })
@@ -535,8 +828,11 @@
     var el = $("#sideNote");
     el.textContent = "";
     var total = state.categories.reduce(function (sum, cat) { return sum + cat.items.length; }, 0);
+    var videos = state.categories.reduce(function (sum, cat) { return sum + (cat.videos || []).length; }, 0);
     var summary = document.createElement("div");
-    summary.textContent = state.categories.length + " categorías · " + total + " imágenes";
+    summary.textContent = state.categories.length + " categorías · " +
+      total + (total === 1 ? " imagen" : " imágenes") + " · " +
+      videos + (videos === 1 ? " video" : " videos");
     el.appendChild(summary);
 
     var info = document.createElement("div");
@@ -809,6 +1105,11 @@
   $("#emptyNewBtn").addEventListener("click", addCategory);
   $("#deleteCategoryBtn").addEventListener("click", deleteCategory);
 
+  var retryBtn = $("#emptyRetryBtn");
+  if (retryBtn) {
+    retryBtn.addEventListener("click", function () { startApp(); });
+  }
+
   $("#catNameEs").addEventListener("input", function () {
     var cat = currentCategory();
     if (!cat) return;
@@ -856,6 +1157,37 @@
   $("#addImagesBtn").addEventListener("click", openPicker);
   $("#emptyAddBtn").addEventListener("click", openPicker);
 
+  var brandBtn = $("#brandFilterBtn");
+  if (brandBtn) {
+    brandBtn.addEventListener("click", function (event) {
+      event.stopPropagation();
+      var menu = $("#brandFilterMenu");
+      setBrandMenu(Boolean(menu && menu.hidden));
+    });
+  }
+  document.addEventListener("click", function (event) {
+    var wrap = $("#brandFilter");
+    var menu = $("#brandFilterMenu");
+    if (!wrap || !menu || menu.hidden) return;
+    if (wrap.contains(event.target)) return;
+    setBrandMenu(false);
+  });
+
+  var uploadBtn = $("#uploadVideoBtn");
+  if (uploadBtn) {
+    uploadBtn.addEventListener("click", function () {
+      var input = $("#videoInput");
+      if (input) input.click();
+    });
+  }
+  var videoInput = $("#videoInput");
+  if (videoInput) {
+    videoInput.addEventListener("change", function () {
+      uploadVideos(this.files);
+      this.value = "";
+    });
+  }
+
   $("#pickerClose").addEventListener("click", closePicker);
   $("#pickerGo").addEventListener("click", function () { searchProducts(true); });
   $("#pickerMore").addEventListener("click", function () {
@@ -878,7 +1210,13 @@
     searchProducts(true);
   });
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && !$("#pickerModal").hidden) closePicker();
+    if (event.key !== "Escape") return;
+    if (!$("#pickerModal").hidden) closePicker();
+    var menu = $("#brandFilterMenu");
+    if (menu && !menu.hidden) {
+      setBrandMenu(false);
+      $("#brandFilterBtn").focus();
+    }
   });
 
   window.addEventListener("beforeunload", function (event) {

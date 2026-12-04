@@ -1,0 +1,9 @@
+# Panel de administración: siempre revalidar el HTML y los assets
+# (evita que quede una versión vieja de admin.js mezclada con el HTML nuevo)
+Options -Indexes
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>

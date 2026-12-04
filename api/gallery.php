@@ -22,6 +22,9 @@ try {
             $signature .= $item['mediaId'] . ',';
             $total++;
         }
+        foreach ($category['videos'] as $video) {
+            $signature .= $video['file'] . ',';
+        }
     }
     $etag = '"' . md5($signature) . '"';
 

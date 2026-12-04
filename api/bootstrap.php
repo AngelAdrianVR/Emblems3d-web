@@ -277,6 +277,78 @@ function e3d_rand_id($prefix)
     return $prefix . '_' . bin2hex(random_bytes(5));
 }
 
+/* ---------- Videos del panel (carpeta /videos del proyecto) ---------- */
+
+function e3d_video_dir()
+{
+    return dirname(__DIR__) . '/videos';
+}
+
+function e3d_video_rel_dir($slug)
+{
+    return 'videos/' . $slug;
+}
+
+/** Convierte "64M", "512K" o "1G" a bytes. */
+function e3d_ini_bytes($value)
+{
+    $value = trim((string) $value);
+    if ($value === '') {
+        return 0;
+    }
+    $unit = strtolower(substr($value, -1));
+    $number = (float) $value;
+    if ($unit === 'g') {
+        $number *= 1024 * 1024 * 1024;
+    } elseif ($unit === 'm') {
+        $number *= 1024 * 1024;
+    } elseif ($unit === 'k') {
+        $number *= 1024;
+    }
+    return (int) $number;
+}
+
+/** Tamaño máximo por video (MB), limitado por la configuración de PHP. */
+function e3d_video_limit_mb()
+{
+    $requested = (int) e3d_env('VIDEO_MAX_MB', '64');
+    if ($requested < 1) {
+        $requested = 1;
+    }
+    if ($requested > 1024) {
+        $requested = 1024;
+    }
+    $limits = array($requested);
+    $upload = e3d_ini_bytes(ini_get('upload_max_filesize'));
+    if ($upload > 0) {
+        $limits[] = (int) floor($upload / (1024 * 1024));
+    }
+    $post = e3d_ini_bytes(ini_get('post_max_size'));
+    if ($post > 0) {
+        $limits[] = (int) floor(($post * 0.95) / (1024 * 1024));
+    }
+    $limit = min($limits);
+    return $limit > 0 ? $limit : 1;
+}
+
+/** Extensiones permitidas para los videos subidos. */
+function e3d_video_ext_map()
+{
+    return array(
+        'video/mp4' => 'mp4',
+        'video/webm' => 'webm',
+        'video/quicktime' => 'mov',
+        'video/ogg' => 'ogv',
+        'video/x-m4v' => 'm4v',
+    );
+}
+
+/** Valida la ruta de un video guardado: videos/<slug>/<archivo> */
+function e3d_video_path_ok($file)
+{
+    return (bool) preg_match('#^videos/[a-z0-9-]{1,60}/[A-Za-z0-9][A-Za-z0-9._-]{0,119}$#', (string) $file);
+}
+
 /**
  * Devuelve [mediaId => datos del producto] solo para imágenes de productos.
  * $refs puede ser una lista de mediaIds o de [mediaId, productId].
@@ -374,6 +446,33 @@ function e3d_build_catalog($data)
             return strcasecmp($a['name'], $b['name']);
         });
 
+        $videos = array();
+        if (isset($category['videos']) && is_array($category['videos'])) {
+            foreach ($category['videos'] as $video) {
+                if (!is_array($video)) {
+                    continue;
+                }
+                $file = isset($video['file']) ? str_replace('\\', '/', (string) $video['file']) : '';
+                if (!e3d_video_path_ok($file)) {
+                    continue;
+                }
+                $absolute = e3d_video_dir() . '/' . substr($file, strlen('videos/'));
+                if (!is_file($absolute)) {
+                    continue;
+                }
+                $videos[] = array(
+                    'id' => isset($video['id']) && preg_match('/^v_[A-Za-z0-9]{4,24}$/', (string) $video['id'])
+                        ? (string) $video['id']
+                        : 'v_' . substr(md5($file), 0, 10),
+                    'file' => $file,
+                    'url' => $file,
+                    'mime' => isset($video['mime']) ? (string) $video['mime'] : 'video/mp4',
+                    'size' => (int) @filesize($absolute),
+                    'addedAt' => isset($video['addedAt']) ? (string) $video['addedAt'] : null,
+                );
+            }
+        }
+
         $categories[] = array(
             'id' => isset($category['id']) ? (string) $category['id'] : '',
             'slug' => isset($category['slug']) ? (string) $category['slug'] : '',
@@ -385,6 +484,7 @@ function e3d_build_catalog($data)
                 : array('es' => '', 'en' => ''),
             'items' => $items,
             'brands' => $brandList,
+            'videos' => $videos,
         );
     }
     return $categories;

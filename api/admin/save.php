@@ -21,6 +21,24 @@ if (count($input) > 80) {
 $clean = array();
 $slugs = array();
 $totalItems = 0;
+$videoExtMap = e3d_video_ext_map();
+
+/* Videos ya guardados: se conservan si un cliente antiguo no envía el campo */
+$previousVideos = array();
+try {
+    $previousData = e3d_read_data();
+    foreach ($previousData['categories'] as $previousCategory) {
+        $previousId = isset($previousCategory['id']) ? (string) $previousCategory['id'] : '';
+        if ($previousId === '') {
+            continue;
+        }
+        $previousVideos[$previousId] = isset($previousCategory['videos']) && is_array($previousCategory['videos'])
+            ? $previousCategory['videos']
+            : array();
+    }
+} catch (Throwable $e) {
+    $previousVideos = array();
+}
 
 foreach ($input as $category) {
     if (!is_array($category)) {
@@ -90,11 +108,54 @@ foreach ($input as $category) {
     }
 
     $totalItems += count($items);
+
+    /* Videos de la categoría: solo rutas dentro de /videos/ que existan en disco */
+    $videos = array();
+    $seenVideos = array();
+    $videoInput = array();
+    if (array_key_exists('videos', $category) && is_array($category['videos'])) {
+        $videoInput = $category['videos'];
+    } elseif (!array_key_exists('videos', $category) && isset($previousVideos[$id])) {
+        $videoInput = $previousVideos[$id];
+    }
+    if (is_array($videoInput)) {
+        foreach ($videoInput as $video) {
+            if (!is_array($video) || count($videos) >= 60) {
+                continue;
+            }
+            $file = isset($video['file']) ? str_replace('\\', '/', trim((string) $video['file'])) : '';
+            if (!e3d_video_path_ok($file) || isset($seenVideos[$file])) {
+                continue;
+            }
+            $absolute = e3d_video_dir() . '/' . substr($file, strlen('videos/'));
+            if (!is_file($absolute)) {
+                continue;
+            }
+            $seenVideos[$file] = true;
+            $videoId = isset($video['id']) ? (string) $video['id'] : '';
+            if (!preg_match('/^v_[A-Za-z0-9]{4,24}$/', $videoId)) {
+                $videoId = e3d_rand_id('v');
+            }
+            $mime = isset($video['mime']) ? (string) $video['mime'] : 'video/mp4';
+            if (!isset($videoExtMap[$mime])) {
+                $mime = 'video/mp4';
+            }
+            $videos[] = array(
+                'id' => $videoId,
+                'file' => $file,
+                'mime' => $mime,
+                'size' => (int) @filesize($absolute),
+                'addedAt' => isset($video['addedAt']) ? (string) $video['addedAt'] : gmdate('c'),
+            );
+        }
+    }
+
     $clean[] = array(
         'id' => $id,
         'slug' => $slug,
         'name' => array('es' => $nameEs, 'en' => $nameEn),
         'items' => $items,
+        'videos' => $videos,
     );
 }
 

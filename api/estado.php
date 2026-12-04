@@ -74,6 +74,40 @@ function catalog_count(string $file): ?int
     return $total;
 }
 
+function is_loopback_host(string $host): bool
+{
+    return in_array(strtolower($host), ["localhost", "127.0.0.1", "::1", "[::1]"], true);
+}
+
+/**
+ * Prueba de red (sin credenciales): distingue DNS roto, puerto bloqueado y
+ * servidor que responde. Devuelve [ok, detalle].
+ */
+function tcp_check(string $host, int $port, float $timeout = 5.0): array
+{
+    if ($host === "") {
+        return [false, "DB_HOST vacío"];
+    }
+    if (!filter_var($host, FILTER_VALIDATE_IP)) {
+        $ip = @gethostbyname($host);
+        if ($ip === $host) {
+            return [false, "el host no resuelve (revisa DB_HOST)"];
+        }
+    }
+    $errno = 0;
+    $errstr = "";
+    $socket = @fsockopen($host, $port, $errno, $errstr, $timeout);
+    if ($socket === false) {
+        $reason = $errstr !== "" ? $errstr : ("error " . $errno);
+        if (is_loopback_host($host)) {
+            $reason .= " · 127.0.0.1/localhost es este mismo servidor";
+        }
+        return [false, $reason];
+    }
+    fclose($socket);
+    return [true, "responde en el puerto " . $port];
+}
+
 $rows = [];
 
 $rows[] = [
@@ -103,6 +137,8 @@ $requiredFiles = [
     "api/admin/save.php" => "Guardado del panel",
     "api/admin/products.php" => "Buscador de productos",
     "api/admin/meta.php" => "Marcas y categorías del ERP",
+    "api/admin/upload-video.php" => "Subida de videos",
+    "api/admin/delete-video.php" => "Borrado de videos",
     "api/chat/index.php" => "Endpoint del chat",
     "admin/index.html" => "Panel de administración",
 ];
@@ -154,6 +190,20 @@ if ($apiEnv) {
         "detail" => $dataWritable ? "sí" : "permisos 755 en api/data (ahí vive gallery.php)",
     ];
 
+    $videosDir = $ROOT . "/videos";
+    $videosWritable = null;
+    if (!is_dir($videosDir)) {
+        $videosWritable = @mkdir($videosDir, 0775, true);
+    } else {
+        $videosWritable = is_writable($videosDir);
+    }
+    $rows[] = [
+        "group" => "Base de datos",
+        "label" => "Carpeta videos escribible",
+        "ok" => (bool) $videosWritable,
+        "detail" => $videosWritable ? "sí" : "permisos 755 en /videos (ahí se suben los videos)",
+    ];
+
     $count = catalog_count($apiDir . "/data/gallery.php");
     $rows[] = [
         "group" => "Base de datos",
@@ -164,10 +214,40 @@ if ($apiEnv) {
             : $count . " elementos publicados",
     ];
 
-    $dsn = "mysql:host=" . ($apiEnvValues["DB_HOST"] ?? "127.0.0.1")
-        . ";port=" . ($apiEnvValues["DB_PORT"] ?? "3306")
-        . ";dbname=" . ($apiEnvValues["DB_DATABASE"] ?? "")
-        . ";charset=utf8mb4";
+    $dbHost = trim((string) ($apiEnvValues["DB_HOST"] ?? ""));
+    if ($dbHost === "") {
+        $dbHost = "127.0.0.1";
+    }
+    $dbPort = trim((string) ($apiEnvValues["DB_PORT"] ?? ""));
+    if ($dbPort === "") {
+        $dbPort = "3306";
+    }
+    $dbSocket = trim((string) ($apiEnvValues["DB_SOCKET"] ?? ""));
+    $dbName = trim((string) ($apiEnvValues["DB_DATABASE"] ?? ""));
+    $dbLocal = is_loopback_host($dbHost);
+
+    $rows[] = [
+        "group" => "Base de datos",
+        "label" => "Servidor MySQL configurado",
+        "ok" => true,
+        "detail" => $dbSocket !== ""
+            ? "socket " . $dbSocket
+            : $dbHost . ":" . $dbPort . ($dbLocal ? " (este mismo servidor)" : " (servidor remoto)"),
+    ];
+
+    if ($dbSocket === "") {
+        [$tcpOk, $tcpDetail] = tcp_check($dbHost, (int) $dbPort);
+        $rows[] = [
+            "group" => "Base de datos",
+            "label" => "Alcanzar el servidor MySQL (TCP)",
+            "ok" => $tcpOk,
+            "detail" => $tcpDetail,
+        ];
+    }
+
+    $dsn = $dbSocket !== ""
+        ? "mysql:unix_socket=" . $dbSocket . ";dbname=" . $dbName . ";charset=utf8mb4"
+        : "mysql:host=" . $dbHost . ";port=" . $dbPort . ";dbname=" . $dbName . ";charset=utf8mb4";
     $dbOk = false;
     $dbDetail = "";
     $products = null;
@@ -178,7 +258,7 @@ if ($apiEnv) {
             PDO::ATTR_TIMEOUT => 5,
         ]);
         $dbOk = true;
-        $dbDetail = "conectado a " . ($apiEnvValues["DB_DATABASE"] ?? "?");
+        $dbDetail = "conectado a " . ($dbName !== "" ? $dbName : "?");
         try {
             $products = (int) $pdo->query("SELECT COUNT(*) FROM products")->fetchColumn();
             $photos = (int) $pdo->query(
@@ -189,13 +269,26 @@ if ($apiEnv) {
         }
     } catch (Throwable $e) {
         $code = (string) $e->getCode();
+        if (($code === "" || $code === "HY000") && method_exists($e, "errorInfo")) {
+            $info = $e->errorInfo;
+            if (is_array($info) && isset($info[1]) && $info[1] !== null && $info[1] !== "") {
+                $code = (string) $info[1];
+            }
+        }
         $hints = [
-            "1045" => "usuario o contraseña incorrectos (revisa DB_USERNAME / DB_PASSWORD)",
-            "1049" => "la base de datos no existe (revisa DB_DATABASE)",
-            "2002" => "no se encuentra el servidor MySQL (revisa DB_HOST; en producción suele ser localhost)",
-            "2005" => "el host de la base de datos no resuelve",
+            "1045" => "credenciales rechazadas: revisa DB_USERNAME / DB_PASSWORD y, si la base está en otro servidor, autoriza la IP del sitio en cPanel → Acceso remoto a MySQL (Remote MySQL)",
+            "1049" => "la base de datos no existe en ese servidor (revisa DB_DATABASE)",
+            "1130" => "ese servidor MySQL no autoriza a esta IP: agrégala en cPanel → Acceso remoto a MySQL (Remote MySQL)",
+            "1203" => "el servidor MySQL rechazó la conexión por límite de conexiones; intenta de nuevo",
+            "2002" => $dbLocal
+                ? "no hay MySQL en 127.0.0.1/localhost: si la base está en otro servidor, DB_HOST debe ser su IP o host"
+                : "no se pudo abrir " . $dbHost . ":" . $dbPort . " desde este servidor (firewall o DB_PORT equivocado)",
+            "2003" => "el servidor MySQL no responde en " . $dbHost . ":" . $dbPort . " (puerto cerrado o salida bloqueada)",
+            "2005" => "el host de la base de datos no resuelve (revisa DB_HOST)",
+            "2006" => "el servidor MySQL cerró la conexión (timeout de red o salida bloqueada)",
+            "2013" => "se perdió la conexión con el servidor MySQL (timeout: revisa firewall o latencia)",
         ];
-        $dbDetail = $hints[$code] ?? ("error SQLSTATE " . ($code !== "" ? $code : "desconocido"));
+        $dbDetail = isset($hints[$code]) ? $hints[$code] : ("error SQLSTATE " . ($code !== "" ? $code : "desconocido"));
     }
     $rows[] = [
         "group" => "Base de datos",

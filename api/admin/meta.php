@@ -27,4 +27,6 @@ e3d_json(array(
     'ok' => true,
     'brands' => $brandList,
     'families' => $familyList,
+    'maxVideoMb' => e3d_video_limit_mb(),
+    'videoMimes' => array_keys(e3d_video_ext_map()),
 ));

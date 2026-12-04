@@ -14,5 +14,10 @@ api/data/*.tmp
 api/cache/*
 !api/cache/.gitignore
 
+# Videos subidos desde el panel (viven en el servidor, no en Git)
+videos/*
+!videos/.htaccess
+!videos/.gitkeep
+
 # Paquetes de despliegue
 *.zip
