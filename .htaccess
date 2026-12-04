@@ -13,6 +13,11 @@ Options -Indexes
 # Nunca servir la carpeta del servidor Node ni node_modules
 RedirectMatch 404 (?i)/(server|node_modules)(/|$)
 
+# Documentación y paquetes de despliegue: fuera del alcance del público
+<FilesMatch "\.(md|cmd|zip|log|tmp|bak)$">
+  Require all denied
+</FilesMatch>
+
 # Tipos correctos para las fuentes
 AddType font/woff2 .woff2
 AddType font/woff .woff

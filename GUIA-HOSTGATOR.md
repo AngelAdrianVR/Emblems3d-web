@@ -67,6 +67,20 @@ Debe responder algo como:
 Después abre el sitio, haz clic en el chat y pregunta **“¿Qué productos manejas?”**.
 En el encabezado del chat debe decir **“IA conectada”** (punto verde).
 
+### Revisión completa en una sola pantalla: `/api/estado.php`
+
+```
+https://tudominio.com/api/estado.php
+```
+
+Revisa de golpe: versión de PHP, extensiones (cURL, GD, PDO MySQL, mbstring),
+archivos del API y del panel, permisos de `api/cache` y `api/data`, conexión a la
+base del ERP, fotos disponibles y el token del chat. No muestra contraseñas ni el
+token. Con `?json=1` devuelve el mismo resultado en JSON.
+
+Si esta página también da **404**, la carpeta `api/` no llegó al servidor (o quedó
+en otra carpeta): súbela completa a `public_html`.
+
 ## 5. Diagnóstico (cuando el chat responde “Modo local”)
 
 El endpoint incluye un diagnóstico que **no expone el token**:
@@ -110,6 +124,7 @@ del navegador (Ctrl + F5).
 
 | Síntoma | Causa probable | Solución |
 | --- | --- | --- |
+| **Todo `/api/...` responde la página 404 del hosting** (`/api/estado.php`, `/api/gallery.php`, `/api/chat`) | La carpeta `api/` no está en el servidor o quedó en otra ruta (el sitio sí subió, el API no) | Sube `api/` completa a `public_html` y comprueba con `/api/estado.php` |
 | 404 en `/api/chat` | No se subió `api/chat/index.php` o falta `DirectoryIndex` | Vuelve a subir la carpeta `api/` |
 | `{"error":"missing_api_key"}` | Token vacío o `.env` no subido | Revisa `server/.env` |
 | `{"error":"invalid_key"}` | Token mal copiado (espacios, comillas, incompleto) | Copia solo el valor `sk-...` |

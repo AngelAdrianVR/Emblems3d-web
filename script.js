@@ -2693,22 +2693,32 @@
 
   async function probeAssistant() {
     lastProbeAt = Date.now();
+    const probeLog = [];
     for (let index = 0; index < chatEndpoints.length; index += 1) {
       const endpoint = chatEndpoints[index];
       try {
         const response = await fetch(endpoint, { method: "GET", headers: { Accept: "application/json" } });
-        if (!response.ok) continue;
+        if (!response.ok) {
+          probeLog.push(endpoint + " → HTTP " + response.status);
+          continue;
+        }
         const data = await response.json().catch(() => null);
-        if (!data || data.ok !== true) continue;
+        if (!data || data.ok !== true) {
+          probeLog.push(endpoint + " → respuesta inesperada (¿es HTML?)");
+          continue;
+        }
         chatEndpoint = endpoint;
         assistantState = data.hasKey
           ? { state: "ai", reason: null }
           : { state: "local", reason: "missing_api_key" };
         return assistantState;
       } catch (error) {
-        /* endpoint no disponible: probamos el siguiente */
+        probeLog.push(endpoint + " → " + (error && error.message ? error.message : "sin conexión"));
       }
     }
+    /* Queda visible en la consola del navegador para diagnosticar el hosting. */
+    window.E3D_CHAT_DEBUG = probeLog;
+    if (probeLog.length) console.warn("[chat] servidor del asistente no disponible:\n" + probeLog.join("\n"));
     assistantState = { state: "local", reason: "server_offline" };
     return assistantState;
   }
